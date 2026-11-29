@@ -3,13 +3,16 @@ from datetime import date
 
 from django.conf import settings
 from django.contrib import messages
-from django.http import HttpResponseRedirect
+from django.core.exceptions import ValidationError
+from django.db.models import Case, IntegerField, Value, When
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.http import require_POST
 
 from billing.services import cleanup_duplicate_monthly_bills_for_lease, ensure_current_month_bill_for_lease
 from payments.models import ManualPayment
-from rentals.models import Lease, Notification, TenantProfile
+from rentals.models import Lease, LeaseExtensionRequest, Notification, TenantProfile
+from rentals.services import review_lease_extension_request
 from rentals.notification_copy import (
     move_in_payment_notification_copy,
     pending_lease_welcome_notification_copy,
@@ -21,6 +24,43 @@ from .admin_portal_views import admin_required, admin_password_verified, render_
 
 
 logger = logging.getLogger(__name__)
+
+
+@admin_required
+def admin_lease_extension_requests(request):
+    requests = LeaseExtensionRequest.objects.select_related(
+        "lease__tenant", "lease__unit", "decided_by"
+    ).order_by(
+        Case(
+            When(status=LeaseExtensionRequest.STATUS_PENDING, then=Value(0)),
+            default=Value(1),
+            output_field=IntegerField(),
+        ),
+        "-submitted_at",
+        "-id",
+    )
+    return render(request, "admin_portal/lease_extension_requests.html", {
+        "extension_requests": requests,
+        "pending_count": requests.filter(status=LeaseExtensionRequest.STATUS_PENDING).count(),
+    })
+
+
+@admin_required
+@require_POST
+def admin_review_lease_extension_request(request, request_id):
+    try:
+        review_lease_extension_request(
+            request_id=request_id,
+            admin_user=request.user,
+            decision=request.POST.get("decision", ""),
+            admin_note=request.POST.get("admin_note", ""),
+        )
+    except ValidationError as exc:
+        for error in exc.messages:
+            messages.error(request, error)
+    else:
+        messages.success(request, "Lease extension request reviewed.")
+    return redirect("admin_lease_extension_requests")
 
 
 def _build_cash_move_in_reference(lease) -> str:
@@ -266,9 +306,8 @@ def admin_lease_payment(request, lease_id: int):
             return redirect("admin_lease_payment", lease_id=lease.id)
 
         elif payment_method == "PAYMONGO":
-            return HttpResponseRedirect(
-                f"/payments/paymongo/admin-checkout/?amount={lease.total_move_in_cost}&lease_id={lease.id}&payment_type=move_in"
-            )
+            messages.error(request, "Use the secure PayMongo checkout submission from the lease payment form.")
+            return redirect("admin_lease_payment", lease_id=lease.id)
 
     return render(
         request,
@@ -326,6 +365,11 @@ def admin_delete_lease(request, lease_id: int):
     if lease is None:
         messages.info(request, "That lease was already deleted or cancelled.")
         return redirect("admin_units" if next_target == "unit" else "admin_tenants")
+
+    if LeaseExtensionRequest.objects.filter(lease=lease).exists():
+        messages.error(request, "This lease has extension request history and cannot be deleted. Keep the contract history intact.")
+        tenant_id = lease.tenant.tenantprofile.id if hasattr(lease.tenant, "tenantprofile") else lease.tenant_id
+        return redirect("admin_tenant_detail", tenant_id=tenant_id)
 
     is_pending = lease.status == Lease.STATUS_PENDING_PAYMENT
     action_title = "Cancel Pending Lease" if is_pending else "Delete Lease"

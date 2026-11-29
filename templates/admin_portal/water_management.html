@@ -3,6 +3,64 @@
 {% block title %}Water Utility Console | Real Estate Administration{% endblock %}
 
 {% block content %}
+<style>
+  .water-reading-scroll { width: 100%; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+  .water-reading-table { width: 100%; min-width: 0; max-width: none; table-layout: fixed; }
+  .water-reading-table th, .water-reading-table td { vertical-align: middle; }
+  .water-reading-table col:nth-child(1) { width: 22% !important; }
+  .water-reading-table col:nth-child(2) { width: 8% !important; }
+  .water-reading-table col:nth-child(3) { width: 12% !important; }
+  .water-reading-table col:nth-child(4) { width: 7% !important; }
+  .water-reading-table col:nth-child(5) { width: 7% !important; }
+  .water-reading-table col:nth-child(6) { width: 8% !important; }
+  .water-reading-table col:nth-child(7) { width: 9% !important; }
+  .water-reading-table col:nth-child(8) { width: 7% !important; }
+  .water-reading-table col:nth-child(9) { width: 7% !important; }
+  .water-reading-table col:nth-child(10) { width: 13% !important; }
+
+  /* Keep the fields needed to enter and validate a reading; move rate breakdowns to wide desktop. */
+  @media (max-width: 1600px) {
+    .water-reading-table .water-secondary-column,
+    .water-reading-table col.water-secondary-column { display: none; }
+    .water-reading-table { font-size: .78rem; }
+    .water-reading-table th,
+    .water-reading-table td { padding-left: .65rem; padding-right: .65rem; }
+    .water-reading-table col:nth-child(1) { width: 33% !important; }
+    .water-reading-table col:nth-child(2) { width: 12% !important; }
+    .water-reading-table col:nth-child(3) { width: 17% !important; }
+    .water-reading-table col:nth-child(4) { width: 10% !important; }
+    .water-reading-table col:nth-child(8) { width: 10% !important; }
+    .water-reading-table col:nth-child(9) { width: 9% !important; }
+    .water-reading-table col:nth-child(10) { width: 9% !important; }
+    .water-reading-table .col-tenant .w-\[130px\] { width: auto; min-width: 0; }
+    .water-reading-table .col-ref { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .water-reading-table .col-status > span {
+      max-width: 100%;
+      padding: .2rem .35rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: .55rem;
+      line-height: 1.2;
+    }
+  }
+  @media (max-width: 640px) {
+    .water-reading-table .water-phone-optional,
+    .water-reading-table col.water-phone-optional { display: none; }
+    .water-reading-table th,
+    .water-reading-table td { padding: .65rem .4rem; }
+    .water-reading-table th { font-size: .58rem; letter-spacing: .02em; }
+    .water-reading-table col:nth-child(1) { width: 39% !important; }
+    .water-reading-table col:nth-child(3) { width: 22% !important; }
+    .water-reading-table col:nth-child(4) { width: 12% !important; }
+    .water-reading-table col:nth-child(9) { width: 12% !important; }
+    .water-reading-table col:nth-child(10) { width: 15% !important; }
+    .water-reading-table .col-tenant .w-10 { width: 2rem; height: 2rem; font-size: .75rem; }
+    .water-reading-table .col-tenant .text-base { font-size: .75rem; }
+    .water-reading-table .col-tenant .text-sm { font-size: .66rem; }
+    .water-reading-table .col-current .w-24 { width: 100%; min-width: 0; padding-left: .35rem; padding-right: .35rem; }
+  }
+</style>
 <div class="water-management-wrapper w-full mx-auto font-sans text-slate-900 space-y-4 pb-6 px-2 sm:px-4 lg:px-6 py-4">
   
   <!-- Studio Top Title Block -->
@@ -273,18 +331,30 @@
           <input type="hidden" name="month" value="{{ month }}">
           <input type="hidden" name="year" value="{{ year }}">
 
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+          <div class="water-reading-scroll custom-scrollbar" role="region" aria-label="Water meter readings" tabindex="0">
+            <table class="water-reading-table text-left border-collapse">
+              <colgroup>
+                <col class="col-tenant" style="width: 230px">
+                <col class="col-last water-phone-optional" style="width: 90px">
+                <col class="col-current" style="width: 130px">
+                <col class="col-usage" style="width: 90px">
+                <col class="col-rate water-secondary-column" style="width: 90px">
+                <col class="col-pump-rate water-secondary-column" style="width: 100px">
+                <col class="col-pump-price water-secondary-column" style="width: 110px">
+                <col class="col-price water-phone-optional" style="width: 90px">
+                <col class="col-status" style="width: 90px">
+                <col class="col-ref" style="width: 140px">
+              </colgroup>
               <thead>
                 <tr class="bg-slate-50 border-b border-slate-200">
-                  <th class="px-4 py-3.5 text-sm font-extrabold text-slate-700 whitespace-nowrap">Tenant & Room</th>
-                  <th class="col-last px-4 py-3.5 text-sm font-extrabold text-slate-700 text-right whitespace-nowrap">Last (m³)</th>
+                  <th class="col-tenant px-4 py-3.5 text-sm font-extrabold text-slate-700 whitespace-nowrap">Tenant & Room</th>
+                  <th class="col-last water-phone-optional px-4 py-3.5 text-sm font-extrabold text-slate-700 text-right whitespace-nowrap">Last (m³)</th>
                   <th class="col-current px-4 py-3.5 text-sm font-extrabold text-slate-700 whitespace-nowrap">Current (m³)</th>
                   <th class="col-usage px-4 py-3.5 text-sm font-extrabold text-slate-700 text-right whitespace-nowrap">Usage</th>
-                  <th class="col-rate px-4 py-3.5 text-sm font-extrabold text-slate-700 text-right whitespace-nowrap">Rate</th>
-                  <th class="col-pump-rate px-4 py-3.5 text-sm font-extrabold text-slate-700 text-right whitespace-nowrap">Pump Rate</th>
-                  <th class="col-pump-price px-4 py-3.5 text-sm font-extrabold text-slate-700 text-right whitespace-nowrap">Pump Price</th>
-                  <th class="col-price px-4 py-3.5 text-sm font-extrabold text-slate-700 text-right whitespace-nowrap">Price</th>
+                  <th class="col-rate water-secondary-column px-4 py-3.5 text-sm font-extrabold text-slate-700 text-right whitespace-nowrap">Rate</th>
+                  <th class="col-pump-rate water-secondary-column px-4 py-3.5 text-sm font-extrabold text-slate-700 text-right whitespace-nowrap">Pump Rate</th>
+                  <th class="col-pump-price water-secondary-column px-4 py-3.5 text-sm font-extrabold text-slate-700 text-right whitespace-nowrap">Pump Price</th>
+                  <th class="col-price water-phone-optional px-4 py-3.5 text-sm font-extrabold text-slate-700 text-right whitespace-nowrap">Price</th>
                   <th class="col-status px-4 py-3.5 text-sm font-extrabold text-slate-700 text-center whitespace-nowrap">Status</th>
                   <th class="col-ref px-4 py-3.5 text-sm font-extrabold text-slate-700 whitespace-nowrap">Reference</th>
                 </tr>
@@ -294,7 +364,7 @@
                 <tr class="reading-row hover:bg-slate-50 transition-colors group {% if row.has_reading %}bg-emerald-50/40{% else %}bg-white{% endif %}" data-lease="{{ row.lease_id }}">
                   <input type="hidden" name="lease_ids" value="{{ row.lease_id }}">
                   
-                  <td class="px-4 py-3">
+                  <td class="col-tenant px-4 py-3">
                     <div class="flex items-center gap-3.5">
                       <div class="w-10 h-10 rounded bg-slate-100 group-hover:bg-slate-800 group-hover:text-white flex items-center justify-center text-slate-800 font-bold text-base shrink-0 border border-slate-200 transition-colors">
                         {{ row.tenant_name|first|upper }}
@@ -309,7 +379,7 @@
                     </div>
                   </td>
 
-                  <td class="col-last px-4 py-3 text-right font-mono font-bold text-slate-600 text-sm">
+                  <td class="col-last water-phone-optional px-4 py-3 text-right font-mono font-bold text-slate-600 text-sm">
                     {{ row.previous_reading|floatformat:2 }}
                   </td>
 
@@ -335,23 +405,23 @@
                     </span>
                   </td>
 
-                  <td class="col-rate px-4 py-3 text-right font-mono font-bold text-slate-700 text-sm">
+                  <td class="col-rate water-secondary-column px-4 py-3 text-right font-mono font-bold text-slate-700 text-sm">
                     &#8369;{{ row.rate_used|floatformat:2 }}
                   </td>
 
-                  <td class="col-pump-rate px-4 py-3 text-right font-mono font-bold text-slate-800 text-sm">
+                  <td class="col-pump-rate water-secondary-column px-4 py-3 text-right font-mono font-bold text-slate-800 text-sm">
                     <span class="pump-display" id="pump_{{ row.lease_id }}">
                       {% if row.has_reading %}{{ row.usage_share_percent|floatformat:2 }}%{% else %}-{% endif %}
                     </span>
                   </td>
 
-                  <td class="col-pump-price px-4 py-3 text-right font-mono font-bold text-slate-800 text-sm">
+                  <td class="col-pump-price water-secondary-column px-4 py-3 text-right font-mono font-bold text-slate-800 text-sm">
                     <span class="pump-price-display" id="pump_price_{{ row.lease_id }}">
                       {% if row.has_reading %}&#8369;{{ row.shared_pump_amount|floatformat:2|intcomma }}{% else %}-{% endif %}
                     </span>
                   </td>
 
-                  <td class="col-price px-4 py-3 text-right">
+                  <td class="col-price water-phone-optional px-4 py-3 text-right">
                     <strong class="amount-display text-slate-900 font-black text-base" id="amount_{{ row.lease_id }}">
                       {% if row.has_reading %}&#8369;{{ row.amount|intcomma }}{% else %}-{% endif %}
                     </strong>

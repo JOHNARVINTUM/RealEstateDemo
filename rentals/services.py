@@ -6,11 +6,13 @@ from dataclasses import dataclass
 from django.db import transaction
 from django.db.models import Count, Q, Avg, Max, F, Min
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from rentals.models import (
     TenantRiskClassification,
     Lease,
     CalendarEvent,
     LeaseContractEvent,
+    LeaseExtensionRequest,
     Notification,
 )
 from rentals.notification_copy import activated_lease_welcome_notification_copy
@@ -19,6 +21,150 @@ from payments.models import ManualPayment
 import logging
 
 logger = logging.getLogger(__name__)
+
+
+def _validate_lease_extension_dates(lease, requested_end_date, *, today=None, allow_elapsed_current_end=False):
+    today = today or timezone.localdate()
+    if lease.status != Lease.STATUS_ACTIVE or not lease.is_active:
+        raise ValidationError("Only an active lease can be extended.")
+    if lease.end_date is None:
+        raise ValidationError("This lease has no scheduled end date to extend.")
+    if lease.end_date < today and not allow_elapsed_current_end:
+        raise ValidationError("The lease end date has passed. Contact the property administrator.")
+    if requested_end_date <= lease.end_date:
+        raise ValidationError("Choose a requested end date after the current lease end date.")
+    if requested_end_date < today:
+        raise ValidationError("The requested end date has passed. Ask the tenant to submit an updated request.")
+
+
+def _lease_extension_conflict(lease, requested_end_date):
+    """Return an overlapping active/pending lease that would block approval."""
+    return Lease.objects.filter(
+        unit_id=lease.unit_id,
+        status__in=[Lease.STATUS_ACTIVE, Lease.STATUS_PENDING_PAYMENT],
+        start_date__lte=requested_end_date,
+    ).filter(
+        Q(end_date__isnull=True) | Q(end_date__gte=lease.end_date + timedelta(days=1))
+    ).exclude(pk=lease.pk).first()
+
+
+@transaction.atomic
+def submit_lease_extension_request(*, tenant, lease_id, requested_end_date, reason):
+    """Create a tenant-owned request without changing lease or billing state."""
+    lease = Lease.objects.select_for_update().select_related("unit").filter(
+        pk=lease_id, tenant=tenant
+    ).first()
+    if lease is None:
+        raise ValidationError("The lease could not be found for your account.")
+    _validate_lease_extension_dates(lease, requested_end_date)
+
+    reason = (reason or "").strip()
+    if not reason:
+        raise ValidationError("Please tell us why you are requesting an extension.")
+
+    open_request = LeaseExtensionRequest.objects.select_for_update().filter(
+        lease=lease,
+        status__in=[
+            LeaseExtensionRequest.STATUS_PENDING,
+            LeaseExtensionRequest.STATUS_NEEDS_REVISION,
+        ],
+    ).first()
+    if open_request and open_request.status == LeaseExtensionRequest.STATUS_PENDING:
+        raise ValidationError("Your extension request is already waiting for review.")
+    if open_request:
+        open_request.status = LeaseExtensionRequest.STATUS_SUPERSEDED
+        open_request.save(update_fields=["status", "updated_at"])
+
+    extension = LeaseExtensionRequest.objects.create(
+        lease=lease,
+        requested_end_date=requested_end_date,
+        lease_end_date_at_submission=lease.end_date,
+        reason=reason,
+    )
+    tenant_name = tenant.get_full_name().strip() or tenant.email
+    Notification.create_notification(
+        title="Lease extension request received",
+        message=(
+            f"{tenant_name} requested an extension for unit {lease.unit.number} "
+            f"through {requested_end_date:%B %d, %Y}."
+        ),
+        notification_type="LEASE",
+        related_tenant=tenant,
+        related_unit=lease.unit,
+        recipient_type="ADMIN",
+    )
+    return extension
+
+
+@transaction.atomic
+def review_lease_extension_request(*, request_id, admin_user, decision, admin_note=""):
+    """Record an admin decision; only approval changes the lease end date."""
+    try:
+        extension = LeaseExtensionRequest.objects.select_for_update().select_related(
+            "lease__unit", "lease__tenant"
+        ).get(pk=request_id)
+    except LeaseExtensionRequest.DoesNotExist:
+        # Review URLs can outlive a deleted/rolled-back request or be submitted
+        # with a stale id.  Keep that user-input error on the normal validation
+        # path instead of turning it into an admin-facing 500.
+        raise ValidationError("This lease extension request is no longer available.")
+    lease = Lease.objects.select_for_update().get(pk=extension.lease_id)
+    note = (admin_note or "").strip()
+
+    if extension.status != LeaseExtensionRequest.STATUS_PENDING:
+        raise ValidationError("This request has already been reviewed or is awaiting a tenant update.")
+    if decision not in {"approve", "needs_revision", "decline"}:
+        raise ValidationError("Choose a valid review decision.")
+    if decision in {"needs_revision", "decline"} and not note:
+        raise ValidationError("Add a short note for the tenant before submitting this decision.")
+
+    now = timezone.now()
+    if decision == "approve":
+        if lease.end_date != extension.lease_end_date_at_submission:
+            raise ValidationError("The lease end date changed after submission. Ask the tenant to submit a new request.")
+        _validate_lease_extension_dates(
+            lease,
+            extension.requested_end_date,
+            allow_elapsed_current_end=True,
+        )
+        conflict = _lease_extension_conflict(lease, extension.requested_end_date)
+        if conflict:
+            raise ValidationError(
+                f"This extension overlaps another lease for unit {lease.unit.number}. Review the unit schedule first."
+            )
+
+        old_end_date = lease.end_date
+        lease.end_date = extension.requested_end_date
+        lease.save(update_fields=["end_date"])
+        extension.status = LeaseExtensionRequest.STATUS_APPROVED
+        extension.approved_previous_end_date = old_end_date
+        extension.approved_end_date = lease.end_date
+        title = "Lease extension approved"
+        message = f"Your lease for unit {lease.unit.number} now ends on {lease.end_date:%B %d, %Y}."
+    elif decision == "needs_revision":
+        extension.status = LeaseExtensionRequest.STATUS_NEEDS_REVISION
+        title = "Lease extension needs an update"
+        message = f"Please review your lease extension request. {note}"
+    else:
+        extension.status = LeaseExtensionRequest.STATUS_DECLINED
+        title = "Lease extension request update"
+        message = f"Your lease extension request was not approved. {note}"
+
+    extension.admin_note = note
+    extension.decided_at = now
+    extension.decided_by = admin_user
+    extension.save(update_fields=[
+        "status", "admin_note", "decided_at", "decided_by",
+        "approved_previous_end_date", "approved_end_date", "updated_at",
+    ])
+    Notification.create_tenant_notification(
+        title=title,
+        message=message,
+        notification_type="LEASE",
+        tenant_user=lease.tenant,
+        related_unit=lease.unit,
+    )
+    return extension
 
 
 def _repair_get_lease_id_from_payment(payment):

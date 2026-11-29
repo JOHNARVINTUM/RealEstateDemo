@@ -59,6 +59,8 @@ from .admin_maintenance_views import (
 from .admin_forecasting_views import admin_forecasting, admin_forecasting_data, admin_billed_this_month
 from .admin_lease_views import (
     admin_create_lease,
+    admin_lease_extension_requests,
+    admin_review_lease_extension_request,
     admin_lease_payment,
     admin_edit_lease,
     admin_delete_lease,
@@ -177,6 +179,8 @@ urlpatterns = [
     # Create pages
     path("tenants/add/", admin_create_tenant_profile, name="admin_create_tenant_profile"),
     path("leases/add/", admin_create_lease, name="admin_create_lease"),
+    path("leases/extensions/", admin_lease_extension_requests, name="admin_lease_extension_requests"),
+    path("leases/extensions/<int:request_id>/review/", admin_review_lease_extension_request, name="admin_review_lease_extension_request"),
     path("leases/<int:lease_id>/payment/", admin_lease_payment, name="admin_lease_payment"),
     path("units/add/", admin_create_unit, name="admin_create_unit"),
     path("leases/<int:lease_id>/edit/", admin_edit_lease, name="admin_edit_lease"),

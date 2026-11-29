@@ -107,8 +107,9 @@
             The lease will be activated immediately after payment confirmation.
         </p>
 
-        <form method="post" class="space-y-4">
+        <form method="post" class="space-y-4" data-cash-action="{% url 'admin_lease_payment' lease.id %}" data-paymongo-action="{% url 'admin_paymongo_checkout' %}">
             {% csrf_token %}
+            <input type="hidden" name="lease_id" value="{{ lease.id }}">
             
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <!-- PayMongo Option -->
@@ -219,6 +220,7 @@
 document.addEventListener('DOMContentLoaded', function () {
     const methodInputs = document.querySelectorAll('input[name="payment_method"]');
     const cashPanel = document.getElementById('cash-payment-panel');
+    const paymentForm = document.querySelector('form[data-paymongo-action]');
     const submitLabel = document.getElementById('lease-payment-submit-label');
     const adminPasswordInput = document.getElementById('id_admin_password');
     const cancelPendingLeaseUrl = "{{ back_url|escapejs }}";
@@ -236,6 +238,11 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         if (submitLabel) {
             submitLabel.textContent = selected === 'CASH' ? 'Record Cash Payment' : 'Proceed with Payment';
+        }
+        if (paymentForm) {
+            paymentForm.action = selected === 'PAYMONGO'
+                ? paymentForm.dataset.paymongoAction
+                : paymentForm.dataset.cashAction;
         }
     }
 

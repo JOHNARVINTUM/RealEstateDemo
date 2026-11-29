@@ -313,6 +313,58 @@ class LeaseContractEvent(models.Model):
     def __str__(self):
         return f"{self.lease} - {self.get_event_type_display()}"
 
+
+class LeaseExtensionRequest(models.Model):
+    """Tenant request and admin decision history for extending a lease."""
+
+    STATUS_PENDING = "PENDING"
+    STATUS_NEEDS_REVISION = "NEEDS_REVISION"
+    STATUS_APPROVED = "APPROVED"
+    STATUS_DECLINED = "DECLINED"
+    STATUS_SUPERSEDED = "SUPERSEDED"
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "Pending review"),
+        (STATUS_NEEDS_REVISION, "Needs tenant update"),
+        (STATUS_APPROVED, "Approved"),
+        (STATUS_DECLINED, "Declined"),
+        (STATUS_SUPERSEDED, "Replaced by a new request"),
+    ]
+
+    lease = models.ForeignKey(Lease, on_delete=models.PROTECT, related_name="extension_requests")
+    requested_end_date = models.DateField()
+    lease_end_date_at_submission = models.DateField(
+        help_text="Lease end date when this request was submitted; used to detect stale approvals."
+    )
+    reason = models.TextField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING)
+    admin_note = models.TextField(blank=True, default="")
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_lease_extension_requests",
+    )
+    approved_previous_end_date = models.DateField(null=True, blank=True)
+    approved_end_date = models.DateField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-submitted_at", "-id"]
+        indexes = [models.Index(fields=["status", "submitted_at"], name="lease_ext_status_sub_idx")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["lease"],
+                condition=models.Q(status__in=["PENDING", "NEEDS_REVISION"]),
+                name="one_open_lease_extension_per_lease",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Lease extension {self.lease_id}: {self.status}"
+
 class Notification(models.Model):
     NOTIFICATION_TYPES = [
         ('INFO', 'Information'),

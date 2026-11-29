@@ -236,6 +236,7 @@
   left: 40px;
   z-index: 20;
   max-width: 500px;
+  min-width: 0;
   background: rgba(248, 250, 252, 0.85);
   backdrop-filter: blur(20px);
   padding: 60px 50px;
@@ -246,7 +247,10 @@
 }
 
 .lp-hero-text h1 {
-  font-size: 4.5rem;
+  /* Keep a long brand name within the glass panel instead of into the carousel. */
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: clamp(2.9rem, 4vw, 3.5rem);
   font-weight: 800;
   letter-spacing: -0.03em;
   margin-bottom: 24px;

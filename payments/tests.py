@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -16,6 +16,7 @@ from payments.paymongo_workflow import (
     auto_approve_paymongo_payment,
     get_pending_paymongo_payment,
     resolve_payment_tenant_user,
+    upsert_pending_paymongo_checkout_payment,
 )
 from payments.services import should_relabel_full_payment_as_rent_only
 from rentals.models import Lease, TenantProfile, Unit
@@ -166,9 +167,10 @@ class MoveInPaymentNotificationTests(TestCase):
                 },
                 None,
             )
-            response = self.client.get(
+            response = self.client.post(
                 reverse("admin_paymongo_checkout"),
                 {
+                    # This tampered amount must be ignored in favor of the lease total.
                     "amount": "30725.00",
                     "lease_id": str(self.lease.id),
                     "tenant_id": str(self.tenant.id),
@@ -181,6 +183,30 @@ class MoveInPaymentNotificationTests(TestCase):
         self.assertEqual(payment.metadata["generated_by_admin"], str(self.admin.id))
         self.assertEqual(payment.metadata["tenant_id"], str(self.tenant.id))
         self.assertEqual(payment.metadata["lease_id"], str(self.lease.id))
+        self.assertEqual(payment.amount, self.lease.total_move_in_cost)
+
+    def test_admin_move_in_checkout_rejects_get_requests(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("admin_paymongo_checkout"))
+        self.assertEqual(response.status_code, 405)
+        self.assertFalse(ManualPayment.objects.filter(payment_method="PAYMONGO").exists())
+
+    def test_tenant_cannot_generate_admin_move_in_checkout(self):
+        self.client.force_login(self.tenant)
+        response = self.client.post(
+            reverse("admin_paymongo_checkout"), {"lease_id": self.lease.id}
+        )
+        self.assertRedirects(response, reverse("tenant_dashboard"))
+        self.assertFalse(ManualPayment.objects.filter(payment_method="PAYMONGO").exists())
+
+    def test_admin_move_in_checkout_requires_csrf_token(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.admin)
+        response = csrf_client.post(
+            reverse("admin_paymongo_checkout"), {"lease_id": self.lease.id}
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(ManualPayment.objects.filter(payment_method="PAYMONGO").exists())
 
     def test_admin_can_resolve_tenant_owned_checkout_by_session_id(self):
         payment = ManualPayment.objects.create(
@@ -468,6 +494,43 @@ class F2FCashScheduleTests(TestCase):
         self.assertEqual(out_of_hours_response.status_code, 200)
         self.assertContains(out_of_hours_response, "office hours")
         self.assertEqual(ManualPayment.objects.filter(payment_method="CASH").count(), 0)
+
+
+class PayMongoDraftIntegrityTests(TestCase):
+    def setUp(self):
+        self.tenant = User.objects.create_user(
+            email="draft.tenant@gmail.com",
+            username="drafttenant",
+            password="password123",
+            role=User.Role.TENANT,
+        )
+
+    def test_checkout_draft_does_not_replace_pending_gcash_submission(self):
+        gcash_payment = ManualPayment.objects.create(
+            user=self.tenant,
+            bill_ids="17,18",
+            payment_type="full",
+            payment_method="GCASH",
+            amount=Decimal("2500.00"),
+            reference_code="GCASH-ORIGINAL-REFERENCE",
+            status="PENDING",
+        )
+
+        checkout_payment = upsert_pending_paymongo_checkout_payment(
+            user=self.tenant,
+            bill_ids="17,18",
+            payment_type="full",
+            amount=Decimal("2500.00"),
+            checkout_session_id="cs_test_new_checkout",
+            checkout_url="https://checkout.test/new",
+            metadata={"checkout_token": "new-token"},
+        )
+
+        gcash_payment.refresh_from_db()
+        self.assertNotEqual(checkout_payment.id, gcash_payment.id)
+        self.assertEqual(gcash_payment.payment_method, "GCASH")
+        self.assertEqual(gcash_payment.reference_code, "GCASH-ORIGINAL-REFERENCE")
+        self.assertEqual(checkout_payment.payment_method, "PAYMONGO")
 
 
 

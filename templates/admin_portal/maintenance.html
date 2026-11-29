@@ -3,6 +3,50 @@
 {% block title %}Maintenance Requests | Real Estate Administration{% endblock %}
 
 {% block content %}
+<style>
+  .maintenance-table-scroll { width: 100%; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+  .maintenance-table { width: 100%; min-width: 0; max-width: none; table-layout: fixed; }
+  .maintenance-table th, .maintenance-table td { vertical-align: middle; }
+  /* Desktop widths total 100% so the last Action column is never cut off. */
+  .maintenance-table col:nth-child(1) { width: 16% !important; }
+  .maintenance-table col:nth-child(2) { width: 11% !important; }
+  .maintenance-table col:nth-child(3) { width: 8% !important; }
+  .maintenance-table col:nth-child(4) { width: 9% !important; }
+  .maintenance-table col:nth-child(5) { width: 10% !important; }
+  .maintenance-table col:nth-child(6) { width: 13% !important; }
+  .maintenance-table col:nth-child(7) { width: 10% !important; }
+  .maintenance-table col:nth-child(8) { width: 13% !important; }
+  .maintenance-table col:nth-child(9) { width: 10% !important; }
+
+  /* Match the billing ledger on compact screens: keep the fields needed to review a request. */
+  @media (max-width: 1200px) {
+    .maintenance-table { width: 100%; min-width: 0; font-size: .78rem; }
+    .maintenance-table .col-category,
+    .maintenance-table .col-nlp,
+    .maintenance-table .col-problem,
+    .maintenance-table .col-solution,
+    .maintenance-table col.col-category,
+    .maintenance-table col.col-nlp,
+    .maintenance-table col.col-problem,
+    .maintenance-table col.col-solution { display: none; }
+    .maintenance-table th,
+    .maintenance-table td { padding-left: .65rem; padding-right: .65rem; }
+    .maintenance-table col:nth-child(1) { width: 32% !important; }
+    .maintenance-table col:nth-child(3) { width: 14% !important; }
+    .maintenance-table col:nth-child(5) { width: 14% !important; }
+    .maintenance-table col:nth-child(6) { width: 20% !important; }
+    .maintenance-table col:nth-child(9) { width: 20% !important; }
+  }
+  @media (max-width: 640px) {
+    .maintenance-table { font-size: .72rem; }
+    .maintenance-table th,
+    .maintenance-table td { padding: .65rem .4rem; }
+    .maintenance-table th { font-size: .58rem; letter-spacing: .02em; }
+    .maintenance-table .col-tenant .max-w-\[200px\] { max-width: 7.5rem; }
+    .maintenance-table .col-action a { padding: .4rem .55rem; font-size: .68rem; }
+    .maintenance-table .col-visit .text-sm { font-size: .72rem; line-height: 1.15; }
+  }
+</style>
 <div class="maintenance-queue-wrapper max-w-7xl mx-auto font-sans text-slate-900 space-y-6 pb-12 px-2 sm:px-4 lg:px-6 py-4 sm:py-6 overflow-x-hidden w-full max-w-full">
   
   <!-- Studio Top Title Block -->
@@ -266,8 +310,19 @@
         </div>
       </div>
     </div>
-    <div class="overflow-x-auto custom-scrollbar">
-      <table class="w-full text-left border-collapse min-w-[800px]">
+    <div class="maintenance-table-scroll custom-scrollbar" role="region" aria-label="Maintenance records" tabindex="0">
+      <table class="maintenance-table text-left border-collapse">
+        <colgroup>
+          <col class="col-tenant" style="width: 220px">
+          <col class="col-category" style="width: 135px">
+          <col class="col-priority" style="width: 115px">
+          <col class="col-nlp" style="width: 120px">
+          <col class="col-status" style="width: 145px">
+          <col class="col-visit" style="width: 165px">
+          <col class="col-problem" style="width: 150px">
+          <col class="col-solution" style="width: 175px">
+          <col class="col-action" style="width: 120px">
+        </colgroup>
         <thead>
           <tr class="bg-slate-50 border-b border-slate-200">
             <th class="col-tenant px-6 py-4 text-xs font-black text-slate-500 uppercase tracking-wider">Tenant & Unit</th>

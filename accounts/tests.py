@@ -26,7 +26,7 @@ from billing.models import BillLineItem, MonthlyBill
 from billing.services import ensure_current_month_bill_for_lease
 from maintenance.models import MaintenanceRequest
 from payments.models import ManualPayment
-from rentals.models import ArchivedTenant, Lease, LeaseContractEvent, Notification, TenantAttachment, TenantProfile, Unit
+from rentals.models import ArchivedTenant, Lease, LeaseContractEvent, LeaseExtensionRequest, Notification, TenantAttachment, TenantProfile, Unit
 from rentals.storage import SupabaseStorage
 from rentals.notification_copy import (
     move_in_payment_notification_copy,
@@ -3215,6 +3215,192 @@ class AdminTenantMonthlyLedgerPaymentMethodTests(TestCase):
         self.assertEqual(response.context["bill_history"][0].payment_method_label, "Cash")
         self.assertContains(response, "Confirmed contract events")
         self.assertEqual(monthly_payment.payment_method, "CASH")
+
+
+class LeaseExtensionAdminWorkflowTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser(
+            email="extension-admin@example.test",
+            username="extensionadmin",
+            password="password123",
+            role=User.Role.ADMIN,
+        )
+        self.tenant = User.objects.create_user(
+            email="extension-review@example.test",
+            username="extensionreview",
+            password="password123",
+            role=User.Role.TENANT,
+        )
+        self.profile = TenantProfile.objects.create(
+            user=self.tenant,
+            first_name="Review",
+            last_name="Tenant",
+            password_change_required=False,
+            created_by=self.admin,
+        )
+        self.unit = Unit.objects.create(number="EXT-201", status="OCCUPIED")
+        self.lease = Lease.objects.create(
+            tenant=self.tenant,
+            unit=self.unit,
+            monthly_rent=Decimal("10000.00"),
+            due_day=5,
+            start_date=date(2026, 1, 1),
+            end_date=date(2026, 12, 31),
+            status=Lease.STATUS_ACTIVE,
+        )
+        self.extension = LeaseExtensionRequest.objects.create(
+            lease=self.lease,
+            requested_end_date=date(2027, 6, 30),
+            lease_end_date_at_submission=date(2026, 12, 31),
+            reason="I need to stay for another school year.",
+        )
+        self.client.force_login(self.admin)
+
+    def test_new_request_creates_admin_alert_with_review_action(self):
+        self.extension.delete()
+        self.client.force_login(self.tenant)
+        response = self.client.post(
+            reverse("tenant_lease_extension_request", args=[self.lease.pk]),
+            {"requested_end_date": "2027-06-30", "reason": "I would like more time."},
+        )
+        self.assertEqual(response.status_code, 302)
+        notification = Notification.objects.get(title="Lease extension request received")
+        self.assertEqual(notification.recipient_type, "ADMIN")
+        self.assertEqual(notification.related_tenant, self.tenant)
+
+        self.client.force_login(self.admin)
+        admin_notifications = self.client.get(reverse("admin_notifications"))
+        self.assertEqual(admin_notifications.status_code, 200)
+        self.assertContains(admin_notifications, "Lease extension request received")
+        self.assertEqual(resolve_notification_target_url(notification), reverse("admin_lease_extension_requests"))
+
+        review_queue = self.client.get(reverse("admin_lease_extension_requests"))
+        self.assertEqual(review_queue.status_code, 200)
+        self.assertContains(review_queue, "I would like more time.")
+        self.assertContains(review_queue, "Approve extension")
+
+    def test_admin_approval_updates_only_lease_end_and_records_contract_history(self):
+        response = self.client.post(
+            reverse("admin_review_lease_extension_request", args=[self.extension.pk]),
+            {"decision": "approve", "admin_note": ""},
+        )
+
+        self.assertRedirects(response, reverse("admin_lease_extension_requests"))
+        self.lease.refresh_from_db()
+        self.unit.refresh_from_db()
+        self.extension.refresh_from_db()
+        self.assertEqual(self.lease.end_date, date(2027, 6, 30))
+        self.assertEqual(self.lease.status, Lease.STATUS_ACTIVE)
+        self.assertTrue(self.lease.is_active)
+        self.assertEqual(self.unit.status, "OCCUPIED")
+        self.assertEqual(self.extension.status, LeaseExtensionRequest.STATUS_APPROVED)
+        self.assertEqual(self.extension.approved_previous_end_date, date(2026, 12, 31))
+        self.assertEqual(self.extension.approved_end_date, date(2027, 6, 30))
+        self.assertFalse(MonthlyBill.objects.filter(lease=self.lease).exists())
+        self.assertEqual(Notification.objects.filter(user=self.tenant, notification_type="LEASE").count(), 1)
+
+        self.client.post(
+            reverse("admin_review_lease_extension_request", args=[self.extension.pk]),
+            {"decision": "approve", "admin_note": ""},
+        )
+        self.lease.refresh_from_db()
+        self.assertEqual(self.lease.end_date, date(2027, 6, 30))
+        self.assertEqual(Notification.objects.filter(user=self.tenant, notification_type="LEASE").count(), 1)
+
+        detail = self.client.get(reverse("admin_tenant_detail", args=[self.profile.pk]))
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, "Approved lease extensions")
+        self.assertContains(detail, "Jun 30, 2027")
+
+    def test_admin_can_approve_a_timely_request_after_the_original_end_date(self):
+        with patch("rentals.services.timezone.localdate", return_value=date(2027, 1, 15)):
+            response = self.client.post(
+                reverse("admin_review_lease_extension_request", args=[self.extension.pk]),
+                {"decision": "approve", "admin_note": ""},
+            )
+
+        self.assertRedirects(response, reverse("admin_lease_extension_requests"))
+        self.lease.refresh_from_db()
+        self.extension.refresh_from_db()
+        self.assertEqual(self.lease.end_date, date(2027, 6, 30))
+        self.assertEqual(self.extension.status, LeaseExtensionRequest.STATUS_APPROVED)
+
+    def test_request_for_changes_keeps_lease_unchanged_and_resubmission_preserves_history(self):
+        response = self.client.post(
+            reverse("admin_review_lease_extension_request", args=[self.extension.pk]),
+            {"decision": "needs_revision", "admin_note": "Please include the date you expect to move out."},
+        )
+        self.assertRedirects(response, reverse("admin_lease_extension_requests"))
+        self.lease.refresh_from_db()
+        self.extension.refresh_from_db()
+        self.assertEqual(self.lease.end_date, date(2026, 12, 31))
+        self.assertEqual(self.extension.status, LeaseExtensionRequest.STATUS_NEEDS_REVISION)
+
+        self.client.force_login(self.tenant)
+        response = self.client.post(
+            reverse("tenant_lease_extension_request", args=[self.lease.pk]),
+            {"requested_end_date": "2027-08-31", "reason": "My program now ends in August."},
+        )
+        self.assertRedirects(response, reverse("tenant_lease_extension_request", args=[self.lease.pk]))
+        self.extension.refresh_from_db()
+        replacement = LeaseExtensionRequest.objects.exclude(pk=self.extension.pk).get(lease=self.lease)
+        self.assertEqual(self.extension.status, LeaseExtensionRequest.STATUS_SUPERSEDED)
+        self.assertEqual(replacement.status, LeaseExtensionRequest.STATUS_PENDING)
+        self.assertEqual(replacement.lease_end_date_at_submission, date(2026, 12, 31))
+        self.lease.refresh_from_db()
+        self.assertEqual(self.lease.end_date, date(2026, 12, 31))
+
+    def test_overlapping_pending_lease_blocks_approval(self):
+        next_tenant = User.objects.create_user(
+            email="next-tenant@example.test",
+            username="nexttenant",
+            password="password123",
+            role=User.Role.TENANT,
+        )
+        Lease.objects.create(
+            tenant=next_tenant,
+            unit=self.unit,
+            monthly_rent=Decimal("10000.00"),
+            due_day=5,
+            start_date=date(2027, 1, 1),
+            end_date=date(2027, 12, 31),
+            status=Lease.STATUS_PENDING_PAYMENT,
+        )
+
+        response = self.client.post(
+            reverse("admin_review_lease_extension_request", args=[self.extension.pk]),
+            {"decision": "approve", "admin_note": ""},
+        )
+
+        self.assertRedirects(response, reverse("admin_lease_extension_requests"))
+        self.lease.refresh_from_db()
+        self.extension.refresh_from_db()
+        self.assertEqual(self.lease.end_date, date(2026, 12, 31))
+        self.assertEqual(self.extension.status, LeaseExtensionRequest.STATUS_PENDING)
+        self.assertFalse(Notification.objects.filter(user=self.tenant, notification_type="LEASE").exists())
+
+    def test_decline_requires_a_note_and_leaves_lease_unchanged(self):
+        url = reverse("admin_review_lease_extension_request", args=[self.extension.pk])
+        self.client.post(url, {"decision": "decline", "admin_note": ""})
+        self.extension.refresh_from_db()
+        self.assertEqual(self.extension.status, LeaseExtensionRequest.STATUS_PENDING)
+
+        self.client.post(
+            url,
+            {"decision": "decline", "admin_note": "The unit is already committed after December."},
+        )
+        self.extension.refresh_from_db()
+        self.lease.refresh_from_db()
+        self.assertEqual(self.extension.status, LeaseExtensionRequest.STATUS_DECLINED)
+        self.assertEqual(self.extension.admin_note, "The unit is already committed after December.")
+        self.assertEqual(self.lease.end_date, date(2026, 12, 31))
+        self.assertEqual(Notification.objects.filter(user=self.tenant, notification_type="LEASE").count(), 1)
+
+    def test_lease_with_extension_history_cannot_be_deleted(self):
+        response = self.client.get(reverse("admin_delete_lease", args=[self.lease.pk]))
+
+        self.assertRedirects(response, reverse("admin_tenant_detail", args=[self.profile.pk]))
+        self.assertTrue(Lease.objects.filter(pk=self.lease.pk).exists())
 
 
 class AdminTenantAndUnitSearchTests(TestCase):

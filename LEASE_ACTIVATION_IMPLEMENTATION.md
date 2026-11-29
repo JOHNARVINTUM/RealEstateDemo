@@ -128,6 +128,35 @@ Implemented a real-world lease activation workflow where:
 13. First bill marked PAID
 14. Tenant receives portal access
 
+### Pending move-in portal behavior
+
+A tenant with a current `PENDING_PAYMENT` lease must see a move-in status, not
+a recurring-billing result. The dashboard shows **Move-in pending** and
+**Awaiting confirmation** while the move-in payment is awaiting approval.
+
+Recurring billing is available only after the lease becomes `ACTIVE`:
+
+- The dashboard does not create or summarize monthly bills for a pending lease.
+- The billing page and the monthly payment preview redirect the tenant to the
+  dashboard with a message that move-in confirmation is still pending.
+- Direct monthly PayMongo checkout requests also revalidate the bill selection
+  against an active lease, so an old bill ID cannot bypass the pending state.
+
+This prevents the empty-billing state from being presented as a completed
+contract payment before lease activation.
+
+### Next-bill dashboard behavior
+
+For an active lease, the tenant dashboard is responsible for keeping the
+immediate next billing cycle visible. If the current month's bill is paid and
+the following eligible month's bill does not yet exist, loading the dashboard
+creates that one next bill and shows its billing month and due date in the
+**Next Bill** panel. A tenant does not need to visit **Make Payment** first.
+
+The dashboard does not create an advance-payment schedule. It reuses an
+existing next-month bill when present, and it does not create a bill for a
+month outside the lease term.
+
 ## Affected Files
 
 ### Models
@@ -198,6 +227,14 @@ python manage.py migrate rentals 0024
 - [ ] First bill marked PAID after activation
 - [ ] Tenant can see pending lease in dashboard
 - [ ] Tenant cannot see bills for pending lease
+- [ ] Pending dashboard shows "Move-in pending" and "Awaiting confirmation",
+      not a paid or cleared billing state
+- [ ] Pending tenant is redirected from both billing and monthly payment preview
+- [ ] A direct monthly checkout with a stale bill ID is rejected for a pending lease
+- [ ] With the current bill paid, loading the active tenant dashboard creates and
+      displays the immediate next eligible bill
+- [ ] Dashboard loading does not create a next bill after the lease end date
+- [ ] An existing next-month bill is reused rather than replaced
 - [ ] Admin dashboard counts correct (ACTIVE only)
 - [ ] Duplicate webhook calls don't reactivate lease
 - [ ] Cancelled payment doesn't activate lease

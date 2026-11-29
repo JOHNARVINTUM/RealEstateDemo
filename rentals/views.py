@@ -3,6 +3,7 @@ from decimal import Decimal
 from functools import lru_cache
 
 from django import forms
+from django.core.exceptions import ValidationError
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import connection, models
@@ -27,7 +28,8 @@ from payments.models import ManualPayment
 from payments.views import manual_gcash_payment
 from accounts.decorators import tenant_required
 
-from .models import Lease, Notification, TenantProfile, Unit
+from .models import Lease, LeaseExtensionRequest, Notification, TenantProfile, Unit
+from .services import submit_lease_extension_request
 
 MAX_ADVANCE_PAYMENT_MONTHS = 6
 
@@ -196,8 +198,17 @@ def _next_bill_after_current(lease, all_bills, current_balance, actual_balance_i
     return MonthlyBill.objects.filter(lease=lease, billing_month=next_month_date).first()
 
 
-def _next_generated_bill_preview(lease, today_start):
+def _next_generated_bill_preview(lease, today_start, today):
+    """Return the next bill, creating only the immediately upcoming eligible month."""
     next_month = add_months(today_start, 1)
+    next_bill = MonthlyBill.objects.filter(lease=lease, billing_month=next_month).first()
+    if next_bill:
+        return next_bill
+
+    # The dashboard is the tenant's first page after sign-in.  Do not require a
+    # visit to Make Payment to populate its next-bill preview, and do not create
+    # the broader advance-payment schedule here.
+    ensure_current_month_bill_for_lease(lease, target_month=next_month, today=today)
     return MonthlyBill.objects.filter(lease=lease, billing_month=next_month).first()
 
 
@@ -236,7 +247,7 @@ def _dashboard_billing_context(user, lease, today):
     else:
         context["show_paid_hero"] = True
         context["paid_hero_month"] = today_start
-        next_bill = _next_generated_bill_preview(lease, today_start)
+        next_bill = _next_generated_bill_preview(lease, today_start, today)
 
     if next_bill:
         context["next_bill_preview"] = next_bill
@@ -284,10 +295,38 @@ def _recent_payment_context(user):
 def _current_tenant_lease(user, today):
     return Lease.objects.filter(
         tenant=user,
+        status=Lease.STATUS_ACTIVE,
         start_date__lte=today,
     ).filter(
         Q(end_date__isnull=True) | Q(end_date__gte=today)
     ).select_related("unit").order_by('-start_date').first()
+
+
+def _current_pending_move_in_lease(user, today):
+    """Return a current lease that is still awaiting move-in payment approval."""
+    return Lease.objects.filter(
+        tenant=user,
+        status=Lease.STATUS_PENDING_PAYMENT,
+        start_date__lte=today,
+    ).filter(
+        Q(end_date__isnull=True) | Q(end_date__gte=today)
+    ).order_by('-start_date').first()
+
+
+def _monthly_billing_lease_or_redirect(request, today, action):
+    """Only active leases may expose or generate recurring monthly bills."""
+    lease = _current_tenant_lease(request.user, today)
+    if lease:
+        return lease
+
+    if _current_pending_move_in_lease(request.user, today):
+        messages.info(
+            request,
+            "Your move-in payment is pending confirmation. Monthly billing will be available after your lease is activated.",
+        )
+    else:
+        messages.warning(request, f"An active lease is required to {action}.")
+    return None
 
 
 def _tenant_billing_filters(request):
@@ -857,17 +896,90 @@ def tenant_dashboard(request):
     billing_context = _dashboard_billing_context(user, lease, today)
     payment_context = _recent_payment_context(user)
     total_monthly_rent = lease.monthly_rent + lease.parking_fee if lease else None
+    extension_leases = list(
+        Lease.objects.filter(tenant=user, status=Lease.STATUS_ACTIVE, end_date__isnull=False)
+        .filter(
+            Q(end_date__gte=today)
+            | Q(extension_requests__status__in=[
+                LeaseExtensionRequest.STATUS_PENDING,
+                LeaseExtensionRequest.STATUS_NEEDS_REVISION,
+            ])
+        )
+        .select_related("unit")
+        .prefetch_related("extension_requests")
+        .distinct()
+        .order_by("-start_date")
+    )
+    for extension_lease in extension_leases:
+        extension_lease.open_extension_request = next(
+            (
+                item for item in extension_lease.extension_requests.all()
+                if item.status in [LeaseExtensionRequest.STATUS_PENDING, LeaseExtensionRequest.STATUS_NEEDS_REVISION]
+            ),
+            None,
+        )
+        extension_lease.can_request_extension = bool(
+            extension_lease.is_active and extension_lease.end_date >= today
+        )
     
     context = {
         "profile": profile,
         "lease": lease,
         "total_monthly_rent": total_monthly_rent,
         "all_active_leases": all_active_leases,
+        "lease_extension_leases": extension_leases,
         "announcements": announcements,
         **billing_context,
         **payment_context,
     }
     return render(request, "rentals/tenant_dashboard.html", context)
+
+
+@tenant_required
+def tenant_lease_extension_request(request, lease_id):
+    lease = get_object_or_404(
+        Lease.objects.select_related("unit"), pk=lease_id, tenant=request.user
+    )
+    requests = LeaseExtensionRequest.objects.filter(lease=lease).order_by("-submitted_at", "-id")
+    today = timezone.localdate()
+    can_request = bool(
+        lease.status == Lease.STATUS_ACTIVE
+        and lease.is_active
+        and lease.end_date
+        and lease.end_date >= today
+    )
+    open_request = requests.filter(
+        status__in=[LeaseExtensionRequest.STATUS_PENDING, LeaseExtensionRequest.STATUS_NEEDS_REVISION]
+    ).first()
+    can_submit = can_request and (
+        open_request is None or open_request.status == LeaseExtensionRequest.STATUS_NEEDS_REVISION
+    )
+
+    if request.method == "POST":
+        try:
+            requested_end_date = forms.DateField().clean(request.POST.get("requested_end_date"))
+            submit_lease_extension_request(
+                tenant=request.user,
+                lease_id=lease.pk,
+                requested_end_date=requested_end_date,
+                reason=request.POST.get("reason", ""),
+            )
+        except ValidationError as exc:
+            for error in exc.messages:
+                messages.error(request, error)
+        else:
+            messages.success(request, "Your lease extension request was sent to the property team.")
+            return redirect("tenant_lease_extension_request", lease_id=lease.pk)
+
+    return render(request, "rentals/lease_extension_request.html", {
+        "lease": lease,
+        "requests": requests,
+        "open_request": open_request,
+        "can_request": can_request,
+        "can_submit": can_submit,
+        "minimum_end_date": lease.end_date + timedelta(days=1) if lease.end_date else None,
+        "initial_end_date": open_request.requested_end_date if open_request and open_request.status == LeaseExtensionRequest.STATUS_NEEDS_REVISION else None,
+    })
 
 
 @tenant_required
@@ -877,10 +989,9 @@ def tenant_billing(request):
     """
     user = request.user
     today = timezone.localdate()
-    lease = _current_tenant_lease(user, today)
+    lease = _monthly_billing_lease_or_redirect(request, today, "view billing")
 
     if not lease:
-        messages.warning(request, "An active lease is required to view billing.")
         return redirect("tenant_dashboard")
 
     reconcile_approved_payments_for_tenant(user)
@@ -933,15 +1044,9 @@ def tenant_pay_advance(request):
         messages.info(request, "Payment cancelled. You can try again or choose a different payment method.")
     
     today = timezone.localdate()
-    lease = Lease.objects.filter(
-        tenant=request.user,
-        start_date__lte=today,
-    ).filter(
-        Q(end_date__isnull=True) | Q(end_date__gte=today)
-    ).order_by('-start_date').first()
+    lease = _monthly_billing_lease_or_redirect(request, today, "make a payment")
 
     if not lease:
-        messages.warning(request, "An active lease is required to make a payment.")
         return redirect("tenant_dashboard")
 
     months_to_pay = _parse_months_to_pay(request)

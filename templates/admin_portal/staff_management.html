@@ -3,6 +3,68 @@
 {% block title %}Staff Management | Real Estate Administration{% endblock %}
 
 {% block content %}
+<style>
+  .staff-directory-scroll { width: 100%; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+  .staff-directory-table { width: 100%; min-width: 0; max-width: none; table-layout: fixed; }
+  .staff-directory-table th, .staff-directory-table td { vertical-align: top; }
+  .staff-directory-table col:nth-child(1) { width: 22% !important; }
+  .staff-directory-table col:nth-child(2) { width: 18% !important; }
+  .staff-directory-table col:nth-child(3) { width: 14% !important; }
+  .staff-directory-table col:nth-child(4) { width: 11% !important; }
+  .staff-directory-table col:nth-child(5) { width: 10% !important; }
+  .staff-directory-table col:nth-child(6) { width: 12% !important; }
+  .staff-directory-table col:nth-child(7) { width: 13% !important; }
+  .staff-directory-table .staff-date-column {
+    padding-left: .75rem;
+    padding-right: .75rem;
+    white-space: nowrap;
+  }
+  .staff-directory-table .staff-actions { flex-wrap: nowrap; gap: .25rem; }
+  .staff-directory-table .staff-actions a {
+    width: auto;
+    min-width: 3.2rem;
+    padding: .4rem .55rem;
+    font-size: .68rem;
+  }
+
+  /* Match the compact maintenance ledger: surface only assignment-ready information. */
+  @media (max-width: 1200px) {
+    .staff-directory-table .staff-optional-column,
+    .staff-directory-table col.staff-optional-column { display: none; }
+    .staff-directory-table th,
+    .staff-directory-table td { padding-left: .65rem; padding-right: .65rem; }
+    .staff-directory-table { font-size: .78rem; }
+    .staff-directory-table col:nth-child(1) { width: 30% !important; }
+    .staff-directory-table col:nth-child(3) { width: 18% !important; }
+    .staff-directory-table col:nth-child(4) { width: 16% !important; }
+    .staff-directory-table col:nth-child(5) { width: 16% !important; }
+    .staff-directory-table col:nth-child(7) { width: 20% !important; }
+    .staff-directory-table .staff-actions { flex-wrap: nowrap; }
+    .staff-directory-table .staff-actions a {
+      width: auto;
+      min-width: 3.2rem;
+      padding: .4rem .55rem;
+      font-size: .68rem;
+    }
+  }
+  @media (max-width: 640px) {
+    .staff-directory-table th,
+    .staff-directory-table td { padding: .65rem .4rem; }
+    .staff-directory-table th { font-size: .58rem; letter-spacing: .02em; }
+    .staff-directory-table .staff-actions { gap: .25rem; }
+    .staff-directory-table col:nth-child(1) { width: 28% !important; }
+    .staff-directory-table col:nth-child(3) { width: 18% !important; }
+    .staff-directory-table col:nth-child(4) { width: 15% !important; }
+    .staff-directory-table col:nth-child(5) { width: 14% !important; }
+    .staff-directory-table col:nth-child(7) { width: 25% !important; }
+    .staff-directory-table .staff-actions a {
+      min-width: 2.4rem;
+      height: 1.65rem;
+      padding: 0 .25rem;
+      font-size: .58rem;
+    }
+  }
+</style>
 <div class="max-w-7xl mx-auto font-sans text-slate-900 space-y-6 pb-12 px-2 sm:px-4 lg:px-6 py-4 sm:py-6 overflow-x-hidden w-full max-w-full">
   <header class="bg-white border border-slate-200 rounded-xl p-8 shadow-xs">
     <div class="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
@@ -72,16 +134,25 @@
       <h2 class="text-xl font-black text-slate-900">Staff Directory</h2>
       <p class="text-sm text-slate-600 mt-1">Review maintenance staff access and workload before assigning new repair requests.</p>
     </div>
-    <div class="overflow-x-auto">
-      <table class="min-w-[980px] w-full text-left border-collapse">
+    <div class="staff-directory-scroll" role="region" aria-label="Staff directory" tabindex="0">
+      <table class="staff-directory-table text-left border-collapse">
+        <colgroup>
+          <col style="width: 220px">
+          <col class="staff-optional-column" style="width: 220px">
+          <col style="width: 130px">
+          <col style="width: 145px">
+          <col style="width: 130px">
+          <col class="staff-optional-column" style="width: 120px">
+          <col style="width: 150px">
+        </colgroup>
         <thead>
           <tr class="bg-slate-50 border-b border-slate-200">
             <th class="px-6 py-4 text-xs font-black uppercase tracking-wider text-slate-500">Staff Name</th>
-            <th class="px-6 py-4 text-xs font-black uppercase tracking-wider text-slate-500">Email or Username</th>
+            <th class="staff-optional-column px-6 py-4 text-xs font-black uppercase tracking-wider text-slate-500">Email or Username</th>
             <th class="px-6 py-4 text-xs font-black uppercase tracking-wider text-slate-500">Contact Number</th>
             <th class="px-6 py-4 text-xs font-black uppercase tracking-wider text-slate-500 text-center">Account Status</th>
             <th class="px-6 py-4 text-xs font-black uppercase tracking-wider text-slate-500 text-center">Assigned Active Jobs</th>
-            <th class="px-6 py-4 text-xs font-black uppercase tracking-wider text-slate-500">Date Added</th>
+            <th class="staff-date-column staff-optional-column px-6 py-4 text-xs font-black uppercase tracking-wider text-slate-500">Date Added</th>
             <th class="px-6 py-4 text-xs font-black uppercase tracking-wider text-slate-500 text-right">Actions</th>
           </tr>
         </thead>
@@ -92,7 +163,7 @@
               <div class="font-black text-slate-900">{{ staff.display_name }}</div>
               <div class="text-xs font-bold text-slate-500 mt-1">Completed jobs: {{ staff.completed_job_count|default:0 }}</div>
             </td>
-            <td class="px-6 py-5 align-top">
+            <td class="staff-optional-column px-6 py-5 align-top">
               <div class="font-semibold text-slate-800">{{ staff.email }}</div>
               <div class="text-xs font-bold text-slate-500 mt-1">Username: {{ staff.username }}</div>
             </td>
@@ -103,11 +174,11 @@
               </span>
             </td>
             <td class="px-6 py-5 align-top text-center font-black text-slate-900">{{ staff.active_job_count|default:0 }}</td>
-            <td class="px-6 py-5 align-top font-semibold text-slate-700">{{ staff.display_date_added|date:"M d, Y" }}</td>
+            <td class="staff-date-column staff-optional-column px-6 py-5 align-top font-semibold text-slate-700">{{ staff.display_date_added|date:"M d, Y" }}</td>
             <td class="px-6 py-5 align-top">
-              <div class="flex flex-wrap justify-end gap-2">
-                <a href="{% url 'admin_staff_detail' staff.id %}" class="inline-flex w-16 items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-black text-slate-700 hover:bg-slate-50 transition-all">View</a>
-                <a href="{% url 'admin_staff_edit' staff.id %}" class="inline-flex w-16 items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-black text-slate-700 hover:bg-slate-50 transition-all">Edit</a>
+              <div class="staff-actions flex flex-wrap justify-end gap-2">
+                <a href="{% url 'admin_staff_detail' staff.id %}" class="staff-action-view inline-flex w-16 items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-black text-slate-700 hover:bg-slate-50 transition-all" title="View staff details">View</a>
+                <a href="{% url 'admin_staff_edit' staff.id %}" class="staff-action-edit inline-flex w-16 items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-black text-slate-700 hover:bg-slate-50 transition-all" title="Edit staff details">Edit</a>
               </div>
             </td>
           </tr>

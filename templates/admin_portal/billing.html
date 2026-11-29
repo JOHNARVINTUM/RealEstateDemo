@@ -40,6 +40,58 @@
   .billing-table-scroll { width: 100%; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
   .billing-table { width: 100%; min-width: 1080px; max-width: none; table-layout: fixed; }
   .billing-table th, .billing-table td { vertical-align: middle; }
+  .billing-reference-dialog::backdrop { background: rgb(15 23 42 / .55); backdrop-filter: blur(2px); }
+  /* Compact ledger: retain only the fields needed to act on a bill. */
+  @media (max-width: 900px) {
+    .billing-table { width: 100%; min-width: 0; font-size: .78rem; }
+    .billing-table .billing-optional-column { display: none; }
+    .billing-table th, .billing-table td { padding-left: .65rem; padding-right: .65rem; }
+    .billing-table col:nth-child(1) { width: 29% !important; }
+    .billing-table col:nth-child(3) { width: 12% !important; }
+    .billing-table col:nth-child(5) { width: 13% !important; }
+    .billing-table col:nth-child(6) { width: 10% !important; }
+    .billing-table col:nth-child(7) { width: 14% !important; }
+    .billing-table col:nth-child(8) { width: 22% !important; }
+    .billing-table .billing-tenant-column { width: auto; }
+    .billing-table .billing-reference-column { width: auto; }
+    .billing-table .billing-reference-column > .billing-reference-trigger { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .billing-table .table-actions { min-width: 0; display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: .18rem; }
+    .billing-table .table-actions form { min-width: 0; }
+    .billing-table .table-actions button { width: auto; min-height: 1.7rem; padding: .25rem .35rem; font-size: .62rem; white-space: nowrap; }
+    .billing-table .table-actions > a { width: 1.45rem; min-width: 1.45rem; min-height: 1.7rem; padding: .2rem; }
+  }
+  @media (max-width: 640px) {
+    .billing-table { font-size: .72rem; }
+    .billing-table th, .billing-table td { padding: .65rem .4rem; }
+    .billing-table th { font-size: .58rem; letter-spacing: .02em; }
+    .billing-table .billing-tenant-column .max-w-\[160px\] { max-width: 7.5rem; }
+    .billing-table .table-actions { gap: .12rem; }
+    .billing-table .table-actions button { padding-left: .3rem; padding-right: .3rem; font-size: .58rem; }
+  }
+  /* On phones, retain every operation as a compact, tooltip-labelled control. */
+  @media (max-width: 500px) {
+    .billing-table col:nth-child(1) { width: 29% !important; }
+    .billing-table col:nth-child(3) { width: 15% !important; }
+    .billing-table col:nth-child(5) { width: 15% !important; }
+    .billing-table col:nth-child(6) { width: 10% !important; }
+    .billing-table col:nth-child(7) { width: 10% !important; }
+    .billing-table col:nth-child(8) { width: 21% !important; }
+    .billing-table .table-actions { gap: .15rem; }
+    .billing-table .table-actions button,
+    .billing-table .table-actions > a {
+      width: 1.45rem;
+      min-width: 1.45rem;
+      min-height: 1.6rem;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .billing-table .table-actions button { font-size: 0; }
+    .billing-table .billing-action-settle::after { content: "✓"; font-size: .78rem; }
+    .billing-table .billing-action-warning::after { content: "!"; font-size: .75rem; }
+    .billing-table .billing-action-reset::after { content: "↺"; font-size: .85rem; }
+  }
 </style>
 <div class="billing-ledger-wrapper w-full max-w-full min-w-0 overflow-x-clip mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-5 pb-10 font-sans text-slate-900 space-y-4">
   
@@ -203,24 +255,24 @@
     <div class="billing-table-scroll custom-scrollbar" role="region" aria-label="Billing records" tabindex="0">
       <table class="billing-table text-left border-collapse">
         <colgroup>
-          <col style="width: 225px">
-          <col style="width: 92px">
+          <col class="billing-tenant-column" style="width: 225px">
+          <col class="billing-optional-column" style="width: 92px">
           <col style="width: 100px">
-          <col style="width: 125px">
+          <col class="billing-optional-column" style="width: 125px">
           <col style="width: 120px">
           <col style="width: 100px">
-          <col style="width: 150px">
+          <col class="billing-reference-column" style="width: 150px">
           <col style="width: 170px">
         </colgroup>
         <thead>
           <tr class="bg-slate-50 border-b border-slate-200">
-            <th scope="col" class="px-3 py-2.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-600">Tenant</th>
-            <th scope="col" class="px-3 py-2.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-600">Month</th>
+            <th scope="col" class="billing-tenant-column px-3 py-2.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-600">Tenant</th>
+            <th scope="col" class="billing-optional-column px-3 py-2.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-600">Month</th>
             <th scope="col" class="px-3 py-2.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-600">Due Date</th>
-            <th scope="col" class="px-3 py-2.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-600 text-right">Total Amount</th>
+            <th scope="col" class="billing-optional-column px-3 py-2.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-600 text-right">Total Amount</th>
             <th scope="col" class="px-3 py-2.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-600 text-right">Still Owed</th>
             <th scope="col" class="px-3 py-2.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-600 text-center">Status</th>
-            <th scope="col" class="px-3 py-2.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-600">Reference #</th>
+            <th scope="col" class="billing-reference-column px-3 py-2.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-600">Reference #</th>
             <th scope="col" class="px-3 py-2.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide text-slate-600 text-right">Actions</th>
           </tr>
         </thead>
@@ -229,7 +281,7 @@
           <tr class="group transition-colors hover:bg-blue-50/40 {% if b.billing_state == 'PAID' %}bg-slate-50/50{% endif %}">
             
             <!-- Account Information Mapping Column -->
-            <td class="px-3 py-3">
+            <td class="billing-tenant-column px-3 py-3">
               {% with tp=b.lease.tenant.tenantprofile %}
               <a href="{% if tp %}{% url 'admin_tenant_detail' tp.id %}{% else %}#{% endif %}"
                  class="flex items-center gap-2.5 hover:no-underline">
@@ -247,7 +299,7 @@
             </td>
 
             <!-- Target Cycle Scope Column -->
-            <td class="px-3 py-3 font-bold text-slate-800">
+            <td class="billing-optional-column px-3 py-3 font-bold text-slate-800">
               {{ b.billing_month|date:"M Y" }}
             </td>
 
@@ -257,7 +309,7 @@
             </td>
 
             <!-- Original Sum Base Column -->
-            <td class="px-3 py-3 text-right font-bold {% if b.billing_state == 'PAID' %}text-slate-500{% else %}text-slate-700{% endif %}">
+            <td class="billing-optional-column px-3 py-3 text-right font-bold {% if b.billing_state == 'PAID' %}text-slate-500{% else %}text-slate-700{% endif %}">
               ₱{{ b.total_due|floatformat:0|intcomma }}
               {% if b.maintenance_amount > 0 %}
                 <div class="mt-1 text-[10px] font-bold uppercase tracking-wide text-indigo-600">
@@ -297,46 +349,49 @@
             </td>
 
             <!-- Secondary Reference Column -->
-            <td class="px-3 py-3 relative group/ref">
-              <div class="text-xs font-mono font-bold text-slate-800 {% if b.paid_at %}cursor-help inline-block border-b border-dashed border-slate-300{% endif %}">
-                {{ b.payment_reference|default:"-" }}
-              </div>
-              {% if b.paid_at %}
-                <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-max px-3 py-1.5 bg-slate-900 text-white rounded-lg shadow-xl text-xs font-bold opacity-0 invisible group-hover/ref:opacity-100 group-hover/ref:visible transition-all duration-300 z-50 pointer-events-none border border-slate-700 delay-[150ms]">
-                  Paid on: <span class="text-emerald-400">{{ b.paid_at|date:"M d, Y" }}</span>
-                  <div class="absolute top-full left-1/2 -translate-x-1/2 border-[5px] border-transparent border-t-slate-900"></div>
-                </div>
+            <td class="billing-reference-column px-3 py-3">
+              {% if b.payment_reference %}
+              <button type="button"
+                      class="billing-reference-trigger max-w-full text-left text-xs font-mono font-bold text-slate-800 border-b border-dashed border-slate-300 hover:text-emerald-700 hover:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 rounded-sm"
+                      data-reference-dialog
+                      data-reference="{{ b.payment_reference }}"
+                      data-paid-at="{% if b.paid_at %}{{ b.paid_at|date:'M d, Y g:i A' }}{% else %}Payment date not recorded{% endif %}"
+                      aria-haspopup="dialog">
+                {{ b.payment_reference }}
+              </button>
+              {% else %}
+              <span class="text-xs font-mono font-bold text-slate-800">-</span>
               {% endif %}
             </td>
 
             <!-- Data Operations inline Forms Column -->
             <td class="px-3 py-3 text-right">
-              <div class="flex justify-end items-center gap-1.5">
+              <div class="table-actions flex justify-end items-center gap-1.5">
                 {% if active_tab == "active" %}
                   {% if b.status != "PAID" %}
                     <form method="post" action="{% url 'admin_mark_bill_paid' b.id %}" class="confirm-action inline-block" data-confirm="Mark bill #{{ b.id }} as PAID? This clears the remaining balance.">
                       {% csrf_token %}
-                      <button type="submit" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-800 font-bold text-xs transition-colors" title="Mark Fully Settled">
+                      <button type="submit" class="billing-action-settle px-2.5 py-1 rounded bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-800 font-bold text-xs transition-colors" title="Mark Fully Settled">
                         {% if active_tab == 'active' %}Settle{% else %}Settle Bill{% endif %}
                       </button>
                     </form>
                     <form method="post" action="{% url 'admin_send_bill_warning' b.id %}" class="confirm-action inline-block" data-confirm="Send billing warning email to {{ b.lease.tenant.email }} for {{ b.billing_month|date:'M Y' }}?">
                       {% csrf_token %}
-                      <button type="submit" class="px-2.5 py-1 rounded bg-amber-50 hover:bg-amber-500 hover:text-white text-amber-700 border border-amber-200 font-bold text-xs transition-colors" title="Send warning email to tenant">
+                      <button type="submit" class="billing-action-warning px-2.5 py-1 rounded bg-amber-50 hover:bg-amber-500 hover:text-white text-amber-700 border border-amber-200 font-bold text-xs transition-colors" title="Send warning email to tenant">
                         Warn
                       </button>
                     </form>
                   {% else %}
                     <form method="post" action="{% url 'admin_mark_bill_unpaid' b.id %}" class="confirm-action inline-block" data-confirm="Reset bill #{{ b.id }} to UNPAID?">
                       {% csrf_token %}
-                      <button type="submit" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-orange-600 hover:text-white text-slate-800 font-bold text-xs transition-colors" title="Mark Unpaid Cycle">
+                      <button type="submit" class="billing-action-reset px-2.5 py-1 rounded bg-slate-100 hover:bg-orange-600 hover:text-white text-slate-800 font-bold text-xs transition-colors" title="Mark Unpaid Cycle">
                         Reset Status
                       </button>
                     </form>
                   {% endif %}
                 {% endif %}
                 
-                <a href="{% url 'admin_delete_bill' b.id %}" class="p-1.5 text-slate-400 hover:text-rose-600 rounded transition-colors inline-block" title="Remove Cycle Instance">
+                <a href="{% url 'admin_delete_bill' b.id %}" class="billing-action-delete p-1.5 text-slate-400 hover:text-rose-600 rounded transition-colors inline-block" title="Remove Cycle Instance">
                   <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
                   </svg>
@@ -365,6 +420,56 @@
         </tbody>
       </table>
     </div>
+
+    <dialog id="billing-reference-dialog" class="billing-reference-dialog w-[min(92vw,28rem)] rounded-2xl border border-slate-200 p-0 text-slate-900 shadow-2xl">
+      <div class="p-5 sm:p-6">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="text-xs font-black uppercase tracking-[0.18em] text-slate-500">Payment details</p>
+            <h2 class="mt-1 text-lg font-extrabold text-slate-900">Reference number</h2>
+          </div>
+          <button type="button" data-close-reference-dialog class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" aria-label="Close payment details">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18 18 6M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
+        <dl class="mt-5 space-y-4">
+          <div>
+            <dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Full reference</dt>
+            <dd id="billing-reference-value" class="mt-1 break-all rounded-lg bg-slate-50 px-3 py-2 font-mono text-sm font-bold text-slate-900"></dd>
+          </div>
+          <div>
+            <dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Paid on</dt>
+            <dd id="billing-reference-paid-at" class="mt-1 text-sm font-bold text-emerald-700"></dd>
+          </div>
+        </dl>
+      </div>
+    </dialog>
+
+    <script>
+      (() => {
+        const dialog = document.getElementById('billing-reference-dialog');
+        const referenceValue = document.getElementById('billing-reference-value');
+        const paidAtValue = document.getElementById('billing-reference-paid-at');
+        if (!dialog || !referenceValue || !paidAtValue) return;
+
+        document.addEventListener('click', (event) => {
+          const trigger = event.target.closest('[data-reference-dialog]');
+          if (trigger) {
+            referenceValue.textContent = trigger.dataset.reference || '-';
+            paidAtValue.textContent = trigger.dataset.paidAt || 'Payment date not recorded';
+            dialog.showModal();
+            return;
+          }
+          if (event.target.closest('[data-close-reference-dialog]')) dialog.close();
+        });
+
+        dialog.addEventListener('click', (event) => {
+          if (event.target === dialog) dialog.close();
+        });
+      })();
+    </script>
 
     <!-- Paginator Footer Strip -->
     {% if page_obj.paginator.num_pages > 1 %}

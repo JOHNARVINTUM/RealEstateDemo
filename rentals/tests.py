@@ -10,15 +10,16 @@ import zoneinfo
 from PIL import Image
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
+from django.urls import reverse
 
 from announcements.models import BusinessProfile, LandingPageFeature, LandingPageSection
 from accounts.models import User
 from billing.models import BillLineItem, MonthlyBill
 from maintenance.models import MaintenanceRequest
 from payments.models import ManualPayment
-from rentals.models import Lease, LeaseContractEvent, Room, TenantAttachment, TenantProfile, Unit, UnitImage
+from rentals.models import Lease, LeaseContractEvent, LeaseExtensionRequest, Notification, Room, TenantAttachment, TenantProfile, Unit, UnitImage
 from rentals.storage import SupabaseStorage
 from rentals.services import (
     LeaseActivationService,
@@ -200,6 +201,126 @@ class ActiveLeaseConstraintTests(TransactionTestCase):
         self.assertEqual(Lease.objects.filter(unit=other_unit, status=Lease.STATUS_ACTIVE).count(), 1)
 
 
+class LeaseExtensionTenantWorkflowTests(TestCase):
+    def setUp(self):
+        self.tenant = User.objects.create_user(
+            email="extension-tenant@example.test",
+            username="extensiontenant",
+            password="password123",
+            role=User.Role.TENANT,
+        )
+        TenantProfile.objects.create(
+            user=self.tenant,
+            first_name="Extension",
+            last_name="Tenant",
+            password_change_required=False,
+        )
+        self.unit = Unit.objects.create(number="EXT-101", status="OCCUPIED")
+        self.lease = Lease.objects.create(
+            tenant=self.tenant,
+            unit=self.unit,
+            monthly_rent=Decimal("10000.00"),
+            due_day=5,
+            start_date=date(2026, 1, 1),
+            end_date=date(2026, 12, 31),
+            status=Lease.STATUS_ACTIVE,
+        )
+        self.client.force_login(self.tenant)
+
+    def test_tenant_extension_form_renders_for_owned_active_lease(self):
+        response = self.client.get(reverse("tenant_lease_extension_request", args=[self.lease.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Request more time in your home")
+        self.assertContains(response, 'min="2027-01-01"')
+
+    def test_dashboard_links_to_extension_request_without_changing_dashboard_billing(self):
+        with patch("rentals.views._dashboard_billing_context", return_value={}):
+            response = self.client.get(reverse("tenant_dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Request an extension")
+        self.assertContains(response, reverse("tenant_lease_extension_request", args=[self.lease.pk]))
+
+    def test_request_does_not_change_lease_unit_or_billing(self):
+        response = self.client.post(
+            reverse("tenant_lease_extension_request", args=[self.lease.pk]),
+            {"requested_end_date": "2027-06-30", "reason": "I would like to stay through the school year."},
+        )
+
+        self.assertRedirects(response, reverse("tenant_lease_extension_request", args=[self.lease.pk]))
+        extension = LeaseExtensionRequest.objects.get(lease=self.lease)
+        self.lease.refresh_from_db()
+        self.unit.refresh_from_db()
+        self.assertEqual(extension.status, LeaseExtensionRequest.STATUS_PENDING)
+        self.assertEqual(extension.lease_end_date_at_submission, date(2026, 12, 31))
+        self.assertEqual(self.lease.end_date, date(2026, 12, 31))
+        self.assertEqual(self.lease.status, Lease.STATUS_ACTIVE)
+        self.assertTrue(self.lease.is_active)
+        self.assertEqual(self.unit.status, "OCCUPIED")
+        self.assertFalse(MonthlyBill.objects.filter(lease=self.lease).exists())
+
+        duplicate = self.client.post(
+            reverse("tenant_lease_extension_request", args=[self.lease.pk]),
+            {"requested_end_date": "2027-06-30", "reason": "Submitting again should not duplicate."},
+        )
+        self.assertEqual(duplicate.status_code, 200)
+        self.assertEqual(LeaseExtensionRequest.objects.filter(lease=self.lease, status="PENDING").count(), 1)
+        self.assertEqual(Notification.objects.filter(title="Lease extension request received").count(), 1)
+
+    def test_database_allows_only_one_open_request_per_lease(self):
+        LeaseExtensionRequest.objects.create(
+            lease=self.lease,
+            requested_end_date=date(2027, 6, 30),
+            lease_end_date_at_submission=date(2026, 12, 31),
+            reason="First request.",
+        )
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                LeaseExtensionRequest.objects.create(
+                    lease=self.lease,
+                    requested_end_date=date(2027, 8, 31),
+                    lease_end_date_at_submission=date(2026, 12, 31),
+                    reason="Duplicate open request.",
+                )
+
+    def test_tenant_cannot_view_or_submit_extension_for_another_lease(self):
+        other = User.objects.create_user(
+            email="other-extension@example.test",
+            username="otherextension",
+            password="password123",
+            role=User.Role.TENANT,
+        )
+        other_unit = Unit.objects.create(number="EXT-102")
+        other_lease = Lease.objects.create(
+            tenant=other,
+            unit=other_unit,
+            monthly_rent=Decimal("9000.00"),
+            due_day=5,
+            start_date=date(2026, 1, 1),
+            end_date=date(2026, 12, 31),
+            status=Lease.STATUS_ACTIVE,
+        )
+
+        response = self.client.get(reverse("tenant_lease_extension_request", args=[other_lease.pk]))
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(LeaseExtensionRequest.objects.exists())
+
+    def test_active_lease_without_an_end_date_cannot_be_extended(self):
+        self.lease.end_date = None
+        self.lease.save(update_fields=["end_date"])
+
+        response = self.client.post(
+            reverse("tenant_lease_extension_request", args=[self.lease.pk]),
+            {"requested_end_date": "2027-06-30", "reason": "Please extend my lease."},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "no scheduled end date")
+        self.assertFalse(LeaseExtensionRequest.objects.exists())
+
+
 class MoveInContractLedgerTests(TestCase):
     def setUp(self):
         self.tenant = User.objects.create_user(
@@ -344,6 +465,106 @@ class TenantViewWorkflowTests(TestCase):
         self.assertIsNone(response.context["lease"])
         self.assertIsNone(response.context["current_balance"])
         self.assertFalse(response.context["show_paid_hero"])
+        self.assertContains(response, "No active lease")
+        self.assertNotContains(response, "You're all set")
+
+    def test_pending_move_in_is_not_presented_as_paid_or_cleared(self):
+        lease = self.create_active_lease(
+            status=Lease.STATUS_PENDING_PAYMENT,
+            is_active=False,
+            end_date=date(2027, 11, 28),
+        )
+        ManualPayment.objects.create(
+            user=self.tenant,
+            lease=lease,
+            payment_type="move_in",
+            payment_method="PAYMONGO",
+            amount=Decimal("30350.00"),
+            reference_code="REF-PM-PENDINGMOVEIN",
+            status="PENDING",
+        )
+
+        response = self.client.get("/tenant/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Move-in pending")
+        self.assertContains(response, "Awaiting confirmation")
+        self.assertContains(response, "Move-in payment")
+        self.assertContains(response, "30,350.00")
+        self.assertNotContains(response, "You're all set")
+        self.assertNotContains(response, "Cleared")
+        self.assertNotContains(response, "Paid for this month")
+
+    def test_pending_move_in_cannot_open_monthly_billing(self):
+        lease = self.create_active_lease(
+            status=Lease.STATUS_PENDING_PAYMENT,
+            is_active=False,
+        )
+
+        response = self.client.get("/tenant/billing/", follow=True)
+
+        self.assertRedirects(response, "/tenant/")
+        self.assertContains(response, "Move-in pending")
+        self.assertNotContains(response, "Contract Payment Done")
+        self.assertFalse(MonthlyBill.objects.filter(lease=lease).exists())
+
+    def test_pending_move_in_cannot_open_monthly_payment_preview(self):
+        lease = self.create_active_lease(
+            status=Lease.STATUS_PENDING_PAYMENT,
+            is_active=False,
+        )
+
+        response = self.client.get("/tenant/pay/", follow=True)
+
+        self.assertRedirects(response, "/tenant/")
+        self.assertContains(response, "Move-in pending")
+        self.assertFalse(MonthlyBill.objects.filter(lease=lease).exists())
+
+    def test_pending_move_in_cannot_pay_a_stale_monthly_bill_by_direct_checkout(self):
+        """A posted bill ID must not bypass the pending-lease payment screen."""
+        lease = self.create_active_lease(
+            status=Lease.STATUS_PENDING_PAYMENT,
+            is_active=False,
+        )
+        bill = MonthlyBill.objects.create(
+            lease=lease,
+            billing_month=date(2026, 1, 1),
+            due_date=date(2026, 1, 5),
+            base_rent=Decimal("10000.00"),
+            total_due=Decimal("10000.00"),
+            status="UNPAID",
+        )
+
+        with patch("payments.views.create_paymongo_checkout_session_or_error") as checkout_mock:
+            response = self.client.post(reverse("paymongo_checkout"), {
+                "bill_ids": str(bill.id),
+                "payment_type": "full",
+            })
+
+        self.assertRedirects(response, reverse("tenant_pay_advance"))
+        checkout_mock.assert_not_called()
+        self.assertFalse(ManualPayment.objects.filter(payment_method="PAYMONGO").exists())
+
+    def test_paid_monthly_bill_copy_does_not_imply_lease_is_over(self):
+        lease = self.create_active_lease(end_date=date(2027, 11, 28))
+        MonthlyBill.objects.create(
+            lease=lease,
+            billing_month=date(2026, 11, 1),
+            due_date=date(2026, 11, 5),
+            base_rent=Decimal("10000.00"),
+            parking_fee=Decimal("350.00"),
+            rent_paid=Decimal("10000.00"),
+            parking_paid=Decimal("350.00"),
+            total_due=Decimal("10350.00"),
+            status="PAID",
+        )
+
+        with patch("rentals.views.timezone.localdate", return_value=date(2026, 11, 28)):
+            response = self.client.get("/tenant/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "November 2026 bill paid")
+        self.assertContains(response, "Your lease remains active through Nov 28, 2027.")
 
     def test_dashboard_shows_unpaid_rent_and_parking_balance(self):
         lease = self.create_active_lease()
@@ -452,6 +673,51 @@ class TenantViewWorkflowTests(TestCase):
         self.assertEqual(context["next_bill_preview"].id, june_bill.id)
         self.assertEqual(context["next_due_in_days"], 6)
         self.assertEqual(context["next_due_label"], "Due in 6 days")
+
+    def test_dashboard_generates_immediate_next_bill_when_current_month_is_paid(self):
+        lease = self.create_active_lease(start_date=date(2026, 5, 1), due_day=5)
+        MonthlyBill.objects.create(
+            lease=lease,
+            billing_month=date(2026, 5, 1),
+            due_date=date(2026, 5, 5),
+            base_rent=Decimal("10000.00"),
+            parking_fee=Decimal("350.00"),
+            rent_paid=Decimal("10000.00"),
+            parking_paid=Decimal("350.00"),
+            total_due=Decimal("10350.00"),
+            status="PAID",
+        )
+
+        context = _dashboard_billing_context(self.tenant, lease, date(2026, 5, 30))
+
+        june_bill = MonthlyBill.objects.filter(lease=lease, billing_month=date(2026, 6, 1)).first()
+        self.assertIsNotNone(june_bill)
+        self.assertEqual(context["next_bill_preview"].id, june_bill.id)
+        self.assertEqual(context["next_billing_month"], date(2026, 6, 1))
+        self.assertEqual(context["next_due_date"], date(2026, 6, 5))
+
+    def test_dashboard_does_not_generate_next_bill_after_lease_end(self):
+        lease = self.create_active_lease(
+            start_date=date(2026, 5, 1),
+            end_date=date(2026, 5, 31),
+            due_day=5,
+        )
+        MonthlyBill.objects.create(
+            lease=lease,
+            billing_month=date(2026, 5, 1),
+            due_date=date(2026, 5, 5),
+            base_rent=Decimal("10000.00"),
+            parking_fee=Decimal("350.00"),
+            rent_paid=Decimal("10000.00"),
+            parking_paid=Decimal("350.00"),
+            total_due=Decimal("10350.00"),
+            status="PAID",
+        )
+
+        context = _dashboard_billing_context(self.tenant, lease, date(2026, 5, 30))
+
+        self.assertIsNone(context["next_bill_preview"])
+        self.assertFalse(MonthlyBill.objects.filter(lease=lease, billing_month=date(2026, 6, 1)).exists())
 
     def test_payment_preview_rent_only_includes_parking(self):
         lease = self.create_active_lease()

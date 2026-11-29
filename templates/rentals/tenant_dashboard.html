@@ -103,30 +103,59 @@
       </div>
     {% endif %}
 
+    {% for extension_lease in lease_extension_leases %}
+      <section class="rounded-3xl border border-blue-100 bg-white p-5 shadow-sm sm:p-6">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p class="text-xs font-black uppercase tracking-widest text-blue-700">Lease term · Unit {{ extension_lease.unit.number }}</p>
+            <h2 class="mt-1 text-lg font-black text-slate-900">Current end date: {{ extension_lease.end_date|date:"M d, Y" }}</h2>
+            {% if extension_lease.open_extension_request.status == "PENDING" %}
+              <p class="mt-1 text-sm font-medium text-slate-600">Your extension request is waiting for the property team to review.</p>
+            {% elif extension_lease.open_extension_request.status == "NEEDS_REVISION" %}
+              <p class="mt-1 text-sm font-medium text-amber-700">The property team asked for an update to your request.</p>
+            {% elif extension_lease.can_request_extension %}
+              <p class="mt-1 text-sm font-medium text-slate-600">You can ask the property team to extend your lease.</p>
+            {% endif %}
+          </div>
+          <a href="{% url 'tenant_lease_extension_request' extension_lease.id %}" class="inline-flex items-center justify-center rounded-xl bg-blue-700 px-5 py-3 text-sm font-bold text-white transition hover:bg-blue-800">
+            {% if extension_lease.open_extension_request.status == "NEEDS_REVISION" %}Update request{% elif extension_lease.open_extension_request.status == "PENDING" %}View request{% else %}Request an extension{% endif %}
+          </a>
+        </div>
+      </section>
+    {% endfor %}
+
     <!-- 2. MAIN BENTO GRID -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
       
       <!-- Current Billing Card -->
       <div class="lg:col-span-2 rounded-[2.5rem] bg-white border border-slate-200 shadow-xl shadow-slate-200/50 overflow-hidden flex flex-col group">
-        <div class="p-8 sm:p-10 flex-1 flex flex-col justify-center {% if current_balance and current_balance.total_balance > 0 %}bg-gradient-to-br from-rose-50/50 to-white{% else %}bg-gradient-to-br from-emerald-50/50 to-white{% endif %}">
+        <div class="p-8 sm:p-10 flex-1 flex flex-col justify-center {% if lease and lease.status == 'PENDING_PAYMENT' %}bg-gradient-to-br from-amber-50/70 to-white{% elif current_balance and current_balance.total_balance > 0 %}bg-gradient-to-br from-rose-50/50 to-white{% elif show_paid_hero %}bg-gradient-to-br from-emerald-50/50 to-white{% else %}bg-gradient-to-br from-slate-50 to-white{% endif %}">
           <div class="flex items-center justify-between mb-8">
-            <span class="text-xs font-black uppercase tracking-widest {% if current_balance and current_balance.total_balance > 0 %}text-rose-600{% else %}text-emerald-600{% endif %}">Current Billing</span>
-            {% if current_balance and current_balance.status == "PARTIALLY_PAID" %}
+            <span class="text-xs font-black uppercase tracking-widest {% if lease and lease.status == 'PENDING_PAYMENT' %}text-amber-700{% elif current_balance and current_balance.total_balance > 0 %}text-rose-600{% elif show_paid_hero %}text-emerald-600{% else %}text-slate-500{% endif %}">Current Billing</span>
+            {% if lease and lease.status == "PENDING_PAYMENT" %}
+              <span class="bg-amber-100 text-amber-800 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">Move-in pending</span>
+            {% elif current_balance and current_balance.status == "PARTIALLY_PAID" %}
               <span class="bg-amber-100 text-amber-800 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">Partial</span>
             {% elif current_balance and current_balance.total_balance > 0 %}
               <span class="bg-rose-100 text-rose-800 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">Unpaid</span>
+            {% elif show_paid_hero %}
+              <span class="bg-emerald-100 text-emerald-800 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">Paid this month</span>
             {% else %}
-              <span class="bg-emerald-100 text-emerald-800 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">Cleared</span>
+              <span class="bg-slate-100 text-slate-700 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">No active lease</span>
             {% endif %}
           </div>
           
           <h2 class="text-5xl sm:text-7xl font-black text-slate-900 tracking-tighter mb-6">
             {% if current_balance and current_balance.total_balance > 0 %}
               &#8369;{{ current_balance.total_balance|floatformat:2|intcomma }}
+            {% elif lease and lease.status == "PENDING_PAYMENT" %}
+              Move-in pending
             {% elif show_paid_hero and paid_hero_month %}
-              {{ paid_hero_month|date:"F Y" }} Paid
+              {{ paid_hero_month|date:"F Y" }} bill paid
+            {% elif lease %}
+              Billing not active yet
             {% else %}
-              You're all set
+              No active lease
             {% endif %}
           </h2>
 
@@ -139,25 +168,44 @@
                 <div class="bg-rose-50 border border-rose-200 rounded-2xl px-5 py-3 text-rose-700">Late Fee <strong class="ml-2">&#8369;{{ current_balance.interest_balance|floatformat:2|intcomma }}</strong></div>
               {% endif %}
             </div>
+          {% elif lease and lease.status == "PENDING_PAYMENT" %}
+            <p class="text-lg font-bold text-amber-800">Your move-in payment must be confirmed before your lease becomes active.</p>
           {% elif show_paid_hero %}
-            <p class="text-lg font-bold text-emerald-700">Your current billing cycle has been fully settled.</p>
+            <p class="text-lg font-bold text-emerald-700">
+              Your {{ paid_hero_month|date:"F Y" }} monthly bill is settled.
+              {% if lease and lease.end_date %}Your lease remains active through {{ lease.end_date|date:"M d, Y" }}.{% endif %}
+            </p>
+          {% elif lease %}
+            <p class="text-lg font-bold text-slate-600">Monthly billing will appear after your lease is activated.</p>
+          {% else %}
+            <p class="text-lg font-bold text-slate-600">An active lease is needed before billing begins.</p>
           {% endif %}
         </div>
         
         <!-- Call to Action Footer -->
         <div class="bg-slate-50 border-t border-slate-100 p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div>
-            <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">{% if current_balance and current_balance.total_balance > 0 %}Pay By{% else %}Status{% endif %}</span>
+            <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">{% if lease and lease.status == "PENDING_PAYMENT" %}Move-In Status{% elif current_balance and current_balance.total_balance > 0 %}Pay By{% elif show_paid_hero %}Billing Status{% else %}Status{% endif %}</span>
             <strong class="block text-lg font-black text-slate-900">
-              {% if current_balance and current_balance.total_balance > 0 %}
+              {% if lease and lease.status == "PENDING_PAYMENT" %}
+                Awaiting confirmation
+              {% elif current_balance and current_balance.total_balance > 0 %}
                 {{ current_balance.due_date|date:"M d, Y" }}
+              {% elif show_paid_hero %}
+                Paid for this month
+              {% elif lease %}
+                Not active yet
               {% else %}
-                Paid
+                No lease
               {% endif %}
             </strong>
           </div>
           <div class="w-full sm:w-auto">
-            {% if has_pending_payment %}
+            {% if lease and lease.status == "PENDING_PAYMENT" %}
+              <span class="inline-block w-full text-center bg-orange-100 text-orange-800 border border-orange-200 px-8 py-4 rounded-2xl font-black text-sm uppercase tracking-wider">
+                Waiting for move-in confirmation
+              </span>
+            {% elif has_pending_payment %}
               <span class="inline-block w-full text-center bg-orange-100 text-orange-800 border border-orange-200 px-8 py-4 rounded-2xl font-black text-sm uppercase tracking-wider">
                 Waiting for approval
               </span>
@@ -184,7 +232,7 @@
             {% if next_bill_preview %}&#8369;{{ next_bill_preview.total_due|floatformat:2|intcomma }}{% else %}-{% endif %}
           </h2>
           <p class="mt-2 text-base font-medium text-slate-300">
-            {% if next_bill_preview %}{{ next_bill_preview.billing_month|date:"F Y" }}{% else %}No upcoming bill available{% endif %}
+            {% if next_bill_preview %}{{ next_bill_preview.billing_month|date:"F Y" }}{% elif lease and lease.status == "ACTIVE" %}Your next bill will appear in a future billing cycle{% else %}No upcoming bill available{% endif %}
           </p>
         </div>
         
@@ -251,10 +299,10 @@
               <svg class="w-6 h-6 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.963 11.963 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
               </svg>
-              <span class="text-xs font-black uppercase tracking-widest text-amber-500">Initial Fee</span>
+              <span class="text-xs font-black uppercase tracking-widest text-amber-500">Move-In Payment</span>
             </div>
-            <h2 class="text-3xl font-black text-white mt-1">Security Deposit</h2>
-            <p class="text-sm font-semibold text-slate-400 mt-2">Your initial payment to secure your room.</p>
+            <h2 class="text-3xl font-black text-white mt-1">Move-in payment</h2>
+            <p class="text-sm font-semibold text-slate-400 mt-2">This payment covers the initial move-in charges; the status shows whether it has been confirmed.</p>
           </div>
           <div class="relative flex flex-col md:items-end gap-3 border-t md:border-t-0 md:border-l border-white/10 pt-6 md:pt-0 md:pl-8">
             <div class="flex items-center gap-4">

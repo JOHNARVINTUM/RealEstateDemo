@@ -9,6 +9,7 @@ from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from billing.models import MonthlyBill
 from billing.services import approve_manual_payment, reject_manual_payment
@@ -247,6 +248,7 @@ def _payment_record_fallback_amounts(payment, bill, remaining_amount):
 
 
 @admin_required
+@require_POST
 def admin_approve_payment(request, payment_id: int):
     p = get_object_or_404(ManualPayment.objects.select_related("user", "user__tenantprofile"), pk=payment_id)
     if request.method == "POST":
@@ -293,6 +295,7 @@ def admin_repair_move_in_payment(request, payment_id: int):
 
 
 @admin_required
+@require_POST
 def admin_reject_payment(request, payment_id: int):
     p = get_object_or_404(ManualPayment.objects.select_related("user", "user__tenantprofile"), pk=payment_id)
     if request.method == "POST":
@@ -308,6 +311,7 @@ def admin_reject_payment(request, payment_id: int):
 
 
 @admin_required
+@require_POST
 def admin_confirm_schedule(request, payment_id: int):
     """Confirm F2F cash payment schedule - notifies tenant that time is confirmed"""
     p = get_object_or_404(ManualPayment.objects.select_related("user", "user__tenantprofile"), pk=payment_id)

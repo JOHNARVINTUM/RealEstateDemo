@@ -17,7 +17,7 @@ from django.views.decorators.http import require_GET
 from billing.models import MonthlyBill
 from maintenance.models import MaintenanceRequest
 from payments.models import ManualPayment
-from rentals.models import Lease, LeaseContractEvent, Notification, TenantAttachment, TenantProfile, Unit
+from rentals.models import Lease, LeaseContractEvent, LeaseExtensionRequest, Notification, TenantAttachment, TenantProfile, Unit
 from rentals.notification_copy import tenant_account_updated_notification_copy
 from rentals.services import TenantRiskService
 
@@ -361,6 +361,12 @@ def admin_tenant_detail(request, tenant_id: int):
             )
         )
     contract_events.sort(key=lambda event: (event.occurred_at, getattr(event, "id", 0)))
+    approved_extension_events = list(
+        LeaseExtensionRequest.objects.filter(
+            lease_id__in=lease_ids,
+            status=LeaseExtensionRequest.STATUS_APPROVED,
+        ).select_related("lease__unit", "decided_by").order_by("decided_at", "id")
+    )
     next_url = request.GET.get("next", "")
     back_url = (
         next_url
@@ -379,6 +385,7 @@ def admin_tenant_detail(request, tenant_id: int):
             "bill_history": bill_history,
             "manual_payments": manual_payments,
             "contract_events": contract_events,
+            "approved_extension_events": approved_extension_events,
             "back_url": back_url,
         },
     )

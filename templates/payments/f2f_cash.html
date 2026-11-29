@@ -120,7 +120,6 @@
 
           <form method="post" class="space-y-6 flex flex-col h-full">
             {% csrf_token %}
-            <input type="hidden" name="amount" value="{{ amount_to_pay }}">
             <input type="hidden" name="bill_ids" value="{{ bill_ids }}">
             <input type="hidden" name="payment_type" value="{{ payment_type|default:'full' }}">
 

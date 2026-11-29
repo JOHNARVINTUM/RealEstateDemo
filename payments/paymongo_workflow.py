@@ -81,7 +81,11 @@ def upsert_pending_paymongo_checkout_payment(
         user=user,
         bill_ids=bill_ids,
         status="PENDING",
-        payment_method__in=["PAYMONGO", "GCASH"],
+        # Only refresh a prior PayMongo draft.  A submitted GCash payment has
+        # its own reference and must remain intact for administrator review.
+        # Replacing it here would silently discard the tenant's proof of
+        # payment when they merely opened an online checkout afterwards.
+        payment_method="PAYMONGO",
     ).first()
 
     if existing_payment:

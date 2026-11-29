@@ -1,0 +1,56 @@
+{% extends "admin_portal/base.html" %}
+{% block title %}Lease Extension Requests | Admin{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
+  <header class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+    <p class="text-xs font-black uppercase tracking-widest text-blue-700">Lease management</p>
+    <div class="mt-2 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 class="text-3xl font-black text-slate-950">Lease extension requests</h1>
+        <p class="mt-2 text-sm text-slate-600">Review tenant requests. The lease end date changes only when you approve a request.</p>
+      </div>
+      <span class="rounded-full bg-amber-50 px-4 py-2 text-sm font-bold text-amber-800">{{ pending_count }} waiting for review</span>
+    </div>
+  </header>
+
+  {% for item in extension_requests %}
+    <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+      <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-3">
+            <h2 class="text-xl font-black text-slate-900">{{ item.lease.tenant.tenantprofile.full_name|default:item.lease.tenant.email }}</h2>
+            <span class="rounded-full px-3 py-1 text-xs font-bold {% if item.status == 'PENDING' %}bg-amber-100 text-amber-800{% elif item.status == 'APPROVED' %}bg-emerald-100 text-emerald-800{% elif item.status == 'DECLINED' %}bg-rose-100 text-rose-800{% else %}bg-slate-100 text-slate-700{% endif %}">{{ item.get_status_display }}</span>
+          </div>
+          <p class="mt-1 text-sm font-medium text-slate-600">Unit {{ item.lease.unit.number }} · Submitted {{ item.submitted_at|date:"M d, Y g:i A" }}</p>
+          <div class="mt-4 grid gap-3 sm:grid-cols-2">
+            <div class="rounded-xl bg-slate-50 p-4"><span class="text-xs font-bold uppercase tracking-wide text-slate-500">Current lease end</span><p class="mt-1 font-black text-slate-900">{{ item.lease_end_date_at_submission|date:"M d, Y" }}</p></div>
+            <div class="rounded-xl bg-blue-50 p-4"><span class="text-xs font-bold uppercase tracking-wide text-blue-700">Requested end</span><p class="mt-1 font-black text-blue-950">{{ item.requested_end_date|date:"M d, Y" }}</p></div>
+          </div>
+          <div class="mt-4"><p class="text-xs font-bold uppercase tracking-wide text-slate-500">Tenant's reason</p><p class="mt-1 whitespace-pre-line text-sm leading-6 text-slate-700">{{ item.reason }}</p></div>
+          {% if item.admin_note %}<p class="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">Previous review note: {{ item.admin_note }}</p>{% endif %}
+        </div>
+
+        {% if item.status == "PENDING" %}
+          <form method="post" action="{% url 'admin_review_lease_extension_request' item.id %}" class="w-full space-y-3 rounded-2xl border border-slate-200 p-4 lg:max-w-sm">
+            {% csrf_token %}
+            <label for="note-{{ item.id }}" class="block text-sm font-bold text-slate-800">Note to tenant <span class="font-normal text-slate-500">(required for changes or decline)</span></label>
+            <textarea id="note-{{ item.id }}" name="admin_note" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"></textarea>
+            <div class="grid grid-cols-1 gap-2">
+              <button name="decision" value="approve" class="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800">Approve extension</button>
+              <button name="decision" value="needs_revision" class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-900 hover:bg-amber-100">Ask for an update</button>
+              <button name="decision" value="decline" class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-50">Decline request</button>
+            </div>
+          </form>
+        {% elif item.status == "APPROVED" %}
+          <div class="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900"><strong>Approved</strong><br>{{ item.approved_previous_end_date|date:"M d, Y" }} → {{ item.approved_end_date|date:"M d, Y" }}{% if item.decided_by %}<br>Reviewed by {{ item.decided_by.email }}{% endif %}</div>
+        {% endif %}
+      </div>
+    </article>
+  {% empty %}
+    <section class="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center">
+      <h2 class="text-lg font-black text-slate-900">No extension requests yet</h2>
+      <p class="mt-2 text-sm text-slate-600">New tenant requests will appear here for review.</p>
+    </section>
+  {% endfor %}
+</main>
+{% endblock %}

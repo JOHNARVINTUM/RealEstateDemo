@@ -78,7 +78,7 @@
         </div>
 
         <h2 class="text-5xl sm:text-6xl font-black tracking-tight text-slate-900 mb-2">
-          {% if current_bill %}{{ current_bill.billing_month|date:"F Y" }}{% else %}Contract Payment Done{% endif %}
+          {% if current_bill %}{{ current_bill.billing_month|date:"F Y" }}{% else %}No bill available yet{% endif %}
         </h2>
         <p class="text-sm font-bold text-slate-500">
           Due by {% if current_bill and current_bill.due_date %}{{ current_bill.due_date|date:"F j, Y" }}{% else %}-{% endif %}

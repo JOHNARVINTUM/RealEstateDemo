@@ -1524,6 +1524,37 @@ def _expected_amount_for_payment_type(bills, payment_type: str) -> Decimal:
     return expected_amount.quantize(Decimal("0.01"))
 
 
+def resolve_tenant_payment_selection(user, raw_bill_ids: str, requested_payment_type: str):
+    """Resolve a payment selection from tenant-owned bills and live balances."""
+    payment_type = (requested_payment_type or "full").strip()
+    _validate_payment_type(payment_type)
+    bill_ids = parse_bill_ids(raw_bill_ids)
+    if not bill_ids:
+        raise ValidationError("No valid billing months were selected for this payment.")
+
+    # Recurring bills are payable only after the related move-in payment has
+    # activated the lease.  Keep this check at the final, server-side payment
+    # resolver as well as the tenant UI: a stale bill ID can otherwise be
+    # posted directly to GCash, cash, or PayMongo after a pending lease was
+    # assigned a room.
+    bill_map = {
+        bill.id: bill
+        for bill in MonthlyBill.objects.filter(
+            pk__in=bill_ids,
+            lease__tenant=user,
+            lease__status="ACTIVE",
+        ).prefetch_related("line_items")
+    }
+    if len(bill_map) != len(bill_ids):
+        raise ValidationError("Some selected billing months are invalid or do not belong to this tenant.")
+
+    bills = [bill_map[bill_id] for bill_id in bill_ids]
+    amount = _expected_amount_for_payment_type(bills, payment_type)
+    if amount <= 0:
+        raise ValidationError("The selected billing balance has already been paid.")
+    return serialize_bill_ids(bill_ids), payment_type, amount
+
+
 def _payment_method_display(payment) -> str:
     if payment.payment_method == "GCASH":
         return "GCash"

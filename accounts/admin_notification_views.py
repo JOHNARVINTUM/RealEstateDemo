@@ -33,6 +33,10 @@ def notification_has_read_at_column() -> bool:
 
 def resolve_notification_target_url(notification):
     """Return the best action URL for a notification when one can be resolved safely."""
+    if notification.notification_type == "LEASE" and notification.title == "Lease extension request received":
+        notification.target_label = "Review request"
+        return reverse("admin_lease_extension_requests")
+
     if notification.notification_type == "PAYMENT":
         reference_match = re.search(
             r"(?:Payment )?Reference:\s*([A-Za-z0-9_-]+)",

@@ -11,10 +11,12 @@ from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 
 from accounts.decorators import tenant_required
+from accounts.admin_portal_views import admin_required
 from billing.models import MonthlyBill
-from billing.services import parse_bill_ids
+from billing.services import parse_bill_ids, resolve_tenant_payment_selection
 from .models import ManualPayment
 from .paymongo import retrieve_checkout_session
 logger = logging.getLogger(__name__)
@@ -81,6 +83,16 @@ def _validate_advance_payment_selection(user, raw_bill_ids):
     return None
 
 
+def _resolve_tenant_payment_selection_or_error(user, bill_ids, payment_type):
+    selection_error = _validate_advance_payment_selection(user, bill_ids)
+    if selection_error:
+        return None, selection_error
+    try:
+        return resolve_tenant_payment_selection(user, bill_ids, payment_type), None
+    except ValidationError as exc:
+        return None, "; ".join(exc.messages)
+
+
 def _f2f_cash_context(**overrides):
     context = {
         "office_time_slots": f2f_time_slots(),
@@ -95,6 +107,24 @@ def _checkout_request_value(request, key, default=""):
     if request.method == "POST":
         return request.POST.get(key, default)
     return request.GET.get(key, default)
+
+
+def _payment_handoff_context(request):
+    """Build a payment handoff from tenant-owned bills, never a posted total."""
+    raw_bill_ids = _checkout_request_value(request, "bill_ids", "")
+    requested_payment_type = _checkout_request_value(request, "payment_type", "full")
+    resolved_selection, selection_error = _resolve_tenant_payment_selection_or_error(
+        request.user, raw_bill_ids, requested_payment_type
+    )
+    if selection_error:
+        return None, selection_error
+
+    bill_ids, payment_type, amount_to_pay = resolved_selection
+    return {
+        "amount_to_pay": amount_to_pay,
+        "bill_ids": bill_ids,
+        "payment_type": payment_type,
+    }, None
 
 
 def _manual_gcash_submission(request):
@@ -114,8 +144,21 @@ def manual_gcash_payment(request):
     if _manual_gcash_submission(request):
         # 1. Catch ALL the data submitted by the form (including the hidden fields)
         reference_code = (request.POST.get("reference_code") or "").strip()
-        amount_to_pay = request.POST.get("amount", "0.00")
         bill_ids = request.POST.get("bill_ids", "")
+        payment_type = request.POST.get("payment_type", "full")
+        resolved_selection, selection_error = _resolve_tenant_payment_selection_or_error(
+            request.user, bill_ids, payment_type
+        )
+        if selection_error:
+            return render(request, "payments/manual_gcash.html", {
+                "error": selection_error,
+                "gcash_number": getattr(settings, "GCASH_NUMBER", "09XX-XXX-XXXX"),
+                "gcash_name": getattr(settings, "GCASH_NAME", "STA. MARIA REALTY"),
+                "amount_to_pay": Decimal("0.00"),
+                "bill_ids": bill_ids,
+                "payment_type": payment_type,
+            })
+        bill_ids, payment_type, amount_to_pay = resolved_selection
 
         # 2. Handle missing reference code
         if not reference_code:
@@ -125,21 +168,10 @@ def manual_gcash_payment(request):
                 "gcash_name": getattr(settings, "GCASH_NAME", "STA. MARIA REALTY"),
                 "amount_to_pay": amount_to_pay,
                 "bill_ids": bill_ids,
-            })
-
-        payment_type = request.POST.get("payment_type", "full")
-        selection_error = _validate_advance_payment_selection(request.user, bill_ids)
-        if selection_error:
-            return render(request, "payments/manual_gcash.html", {
-                "error": selection_error,
-                "gcash_number": getattr(settings, "GCASH_NUMBER", "09XX-XXX-XXXX"),
-                "gcash_name": getattr(settings, "GCASH_NAME", "STA. MARIA REALTY"),
-                "amount_to_pay": amount_to_pay,
-                "bill_ids": bill_ids,
                 "payment_type": payment_type,
             })
 
-        # 3. FIX: Save the transaction WITH the required bill_ids and payment_type
+        # Persist only server-derived bill IDs, payment type, and amount.
 
         # Prevent duplicate submissions (same user + bills within 2 minutes)
         if get_recent_pending_manual_payment(
@@ -185,16 +217,15 @@ def manual_gcash_payment(request):
         return redirect("tenant_dashboard")
 
     # Initial handoff from the payment preview can arrive via GET or POST.
-    amount_to_pay = _checkout_request_value(request, "amount", "0.00")
-    bill_ids = _checkout_request_value(request, "bill_ids", "")
-    payment_type = _checkout_request_value(request, "payment_type", "full")
+    handoff_context, selection_error = _payment_handoff_context(request)
+    if selection_error:
+        messages.error(request, selection_error)
+        return redirect("tenant_pay_advance")
 
     return render(request, "payments/manual_gcash.html", {
         "gcash_number": getattr(settings, "GCASH_NUMBER", "09XX-XXX-XXXX"),
         "gcash_name": getattr(settings, "GCASH_NAME", "STA. MARIA REALTY"),
-        "amount_to_pay": amount_to_pay,
-        "bill_ids": bill_ids,
-        "payment_type": payment_type,
+        **handoff_context,
     })
 
 
@@ -203,12 +234,25 @@ def manual_gcash_payment(request):
 def f2f_cash_payment(request):
     """Face-to-Face cash payment scheduling view."""
     if _f2f_schedule_submission(request):
-        amount_to_pay = request.POST.get("amount", "0.00")
         bill_ids = request.POST.get("bill_ids", "")
         payment_type = request.POST.get("payment_type", "full")
         preferred_date = request.POST.get("preferred_date", "")
         preferred_time = request.POST.get("preferred_time", "")
         tenant_note = request.POST.get("tenant_note", "").strip()
+        resolved_selection, selection_error = _resolve_tenant_payment_selection_or_error(
+            request.user, bill_ids, payment_type
+        )
+        if selection_error:
+            return render(request, "payments/f2f_cash.html", _f2f_cash_context(
+                error=selection_error,
+                amount_to_pay=Decimal("0.00"),
+                bill_ids=bill_ids,
+                payment_type=payment_type,
+                preferred_date=preferred_date,
+                preferred_time=preferred_time,
+                tenant_note=tenant_note,
+            ))
+        bill_ids, payment_type, amount_to_pay = resolved_selection
 
         # Validate required fields
         if not preferred_date:
@@ -245,18 +289,6 @@ def f2f_cash_payment(request):
         if not is_valid_schedule:
             return render(request, "payments/f2f_cash.html", _f2f_cash_context(
                 error=schedule_error,
-                amount_to_pay=amount_to_pay,
-                bill_ids=bill_ids,
-                payment_type=payment_type,
-                preferred_date=preferred_date,
-                preferred_time=preferred_time,
-                tenant_note=tenant_note,
-            ))
-
-        selection_error = _validate_advance_payment_selection(request.user, bill_ids)
-        if selection_error:
-            return render(request, "payments/f2f_cash.html", _f2f_cash_context(
-                error=selection_error,
                 amount_to_pay=amount_to_pay,
                 bill_ids=bill_ids,
                 payment_type=payment_type,
@@ -304,15 +336,12 @@ def f2f_cash_payment(request):
         return redirect("tenant_dashboard")
 
     # Initial handoff from the payment preview can arrive via GET or POST.
-    amount_to_pay = _checkout_request_value(request, "amount", "0.00")
-    bill_ids = _checkout_request_value(request, "bill_ids", "")
-    payment_type = _checkout_request_value(request, "payment_type", "full")
+    handoff_context, selection_error = _payment_handoff_context(request)
+    if selection_error:
+        messages.error(request, selection_error)
+        return redirect("tenant_pay_advance")
 
-    return render(request, "payments/f2f_cash.html", _f2f_cash_context(
-        amount_to_pay=amount_to_pay,
-        bill_ids=bill_ids,
-        payment_type=payment_type,
-    ))
+    return render(request, "payments/f2f_cash.html", _f2f_cash_context(**handoff_context))
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -320,30 +349,21 @@ def f2f_cash_payment(request):
 # ─────────────────────────────────────────────────────────────────────────────
 
 @tenant_required
-@require_http_methods(["GET", "POST"])
+@require_POST
 def paymongo_checkout(request):
     """
     Create a PayMongo Checkout Session and redirect tenant to the hosted page.
-    Accepts checkout payload via GET or POST.
+    The bill selection is resolved server-side before a checkout is created.
     """
-    amount_str = _checkout_request_value(request, "amount", "0")
-    bill_ids = _checkout_request_value(request, "bill_ids", "")
-    payment_type = _checkout_request_value(request, "payment_type", "full")
-
-    try:
-        amount = Decimal(amount_str)
-    except Exception:
-        messages.error(request, "Invalid payment amount.")
-        return redirect("tenant_pay_advance")
-
-    if amount <= 0:
-        messages.error(request, "Payment amount must be greater than zero.")
-        return redirect("tenant_pay_advance")
-
-    selection_error = _validate_advance_payment_selection(request.user, bill_ids)
+    bill_ids = request.POST.get("bill_ids", "")
+    payment_type = request.POST.get("payment_type", "full")
+    resolved_selection, selection_error = _resolve_tenant_payment_selection_or_error(
+        request.user, bill_ids, payment_type
+    )
     if selection_error:
         messages.error(request, selection_error)
         return redirect("tenant_pay_advance")
+    bill_ids, payment_type, amount = resolved_selection
 
     # Build description
     type_label = {"full": "Full Payment", "rent_only": "Monthly Rent", "water_only": "Water Only", "maintenance_only": "Maintenance Charge Only"}.get(payment_type, "Payment")
@@ -429,43 +449,28 @@ def paymongo_success(request):
     return render_paymongo_tenant_success(request, payment, payment_approved)
 
 
-@login_required
-@require_http_methods(["GET"])
+@admin_required
+@require_POST
 def admin_paymongo_checkout_generate(request):
     """
     Simple admin endpoint to generate PayMongo checkout for move-in.
     Creates payment record and checkout session, then redirects to PayMongo.
     """
-    amount_str = request.GET.get("amount", "0")
-    tenant_id = request.GET.get("tenant_id", "")
-    lease_id = request.GET.get("lease_id", "")
-
-    try:
-        amount = Decimal(amount_str)
-    except Exception:
-        messages.error(request, "Invalid amount")
-        return redirect("admin_dashboard")
-
-    if amount <= 0:
-        messages.error(request, "Amount must be greater than zero")
-        return redirect("admin_dashboard")
-
-    lease = None
-    if lease_id:
-        lease = Lease.objects.select_related("tenant").filter(pk=lease_id).first()
-    if not lease and tenant_id:
-        lease = (
-            Lease.objects.select_related("tenant")
-            .filter(tenant_id=tenant_id, status=Lease.STATUS_PENDING_PAYMENT)
-            .order_by("-created_at")
-            .first()
-        )
+    lease_id = request.POST.get("lease_id", "")
+    lease = Lease.objects.select_related("tenant").filter(
+        pk=lease_id,
+        status=Lease.STATUS_PENDING_PAYMENT,
+    ).first()
 
     if not lease or not lease.tenant:
         messages.error(request, "A tenant lease is required before generating a move-in checkout.")
         return redirect("admin_dashboard")
 
     tenant_user = lease.tenant
+    amount = Decimal(lease.total_move_in_cost).quantize(Decimal("0.01"))
+    if amount <= 0:
+        messages.error(request, "This lease has no outstanding move-in balance.")
+        return redirect("admin_lease_payment", lease_id=lease.id)
 
     base_url = request.build_absolute_uri("/")[:-1]
 

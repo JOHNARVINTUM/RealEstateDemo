@@ -1,4 +1,54 @@
+import os
+
+from django.core.exceptions import ValidationError
 from django.db import models
+from PIL import Image, UnidentifiedImageError
+
+
+def get_payment_proof_storage():
+    from rentals.storage import get_user_files_storage
+    return get_user_files_storage()
+
+
+def validate_payment_proof_upload(uploaded_file):
+    if not uploaded_file:
+        return uploaded_file
+
+    max_size = 10 * 1024 * 1024
+    allowed_extensions = {'.pdf', '.png', '.jpg', '.jpeg'}
+    extension = os.path.splitext(uploaded_file.name or '')[1].lower()
+    if uploaded_file.size > max_size:
+        raise ValidationError('Payment proof must be 10MB or smaller.')
+    if extension not in allowed_extensions:
+        raise ValidationError('Payment proof must be a PDF, PNG, or JPG image.')
+
+    header = uploaded_file.read(8192)
+    uploaded_file.seek(0)
+    content_type = (getattr(uploaded_file, 'content_type', '') or '').lower()
+    allowed_content_types = {
+        '.pdf': {'application/pdf', 'application/x-pdf'},
+        '.png': {'image/png'},
+        '.jpg': {'image/jpeg', 'image/jpg', 'image/pjpeg'},
+        '.jpeg': {'image/jpeg', 'image/jpg', 'image/pjpeg'},
+    }
+    generic_content_types = {'', 'application/octet-stream', 'binary/octet-stream'}
+    if content_type not in generic_content_types | allowed_content_types[extension]:
+        raise ValidationError('Payment proof must be a PDF, PNG, or JPG image.')
+    if extension == '.pdf' and not header.startswith(b'%PDF-'):
+        raise ValidationError('Payment proof must be a valid PDF, PNG, or JPG image.')
+    if extension in {'.png', '.jpg', '.jpeg'}:
+        try:
+            with Image.open(uploaded_file) as image:
+                detected_format = image.format
+                image.verify()
+            expected_format = 'PNG' if extension == '.png' else 'JPEG'
+            if detected_format != expected_format:
+                raise ValidationError('Payment proof must be a valid PDF, PNG, or JPG image.')
+        except (UnidentifiedImageError, OSError, SyntaxError):
+            raise ValidationError('Payment proof must be a valid PDF, PNG, or JPG image.')
+        finally:
+            uploaded_file.seek(0)
+    return uploaded_file
 from django.conf import settings
 
 
@@ -28,6 +78,7 @@ class ManualPayment(models.Model):
 
     PAYMENT_METHOD_CHOICES = [
         ("GCASH", "GCash QR"),
+        ("BANK", "Bank Transfer"),
         ("CASH", "Face-to-Face Cash"),
         ("PAYMONGO", "PayMongo Checkout"),
     ]
@@ -59,6 +110,14 @@ class ManualPayment(models.Model):
     preferred_date = models.DateField(null=True, blank=True)
     preferred_time = models.TimeField(null=True, blank=True)
     tenant_note = models.TextField(blank=True, default="")
+    payment_proof = models.FileField(
+        upload_to='payment_proofs/',
+        storage=get_payment_proof_storage(),
+        validators=[validate_payment_proof_upload],
+        blank=True,
+        default='',
+        help_text='Tenant-uploaded payment receipt or screenshot.',
+    )
 
     # Schedule confirmation for F2F payments
     schedule_confirmed = models.BooleanField(default=False, help_text="Admin has confirmed the F2F appointment time")
@@ -101,3 +160,31 @@ class ManualPayment(models.Model):
 
     def __str__(self):
         return f"{self.user.email} - {self.payment_method} - ₱{self.amount} ({self.status})"
+
+
+class PaymentAccount(models.Model):
+    METHOD_GCASH = 'GCASH'
+    METHOD_BANK = 'BANK'
+    METHOD_CHOICES = [
+        (METHOD_GCASH, 'GCash'),
+        (METHOD_BANK, 'Bank Transfer'),
+    ]
+
+    method = models.CharField(max_length=10, choices=METHOD_CHOICES)
+    label = models.CharField(max_length=100)
+    account_name = models.CharField(max_length=150)
+    account_number = models.CharField(max_length=100)
+    bank_name = models.CharField(max_length=150, blank=True, default='')
+    qr_code = models.ImageField(upload_to='payment_accounts/', blank=True, null=True)
+    instructions = models.TextField(blank=True, default='')
+    is_enabled = models.BooleanField(default=True)
+    display_order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['display_order', 'id']
+        indexes = [models.Index(fields=['method', 'is_enabled', 'display_order'])]
+
+    def __str__(self):
+        return f'{self.get_method_display()} - {self.label}'

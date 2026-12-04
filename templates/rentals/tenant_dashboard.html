@@ -3,10 +3,210 @@
 {% block title %}Home | RealEstate360+{% endblock %}
 {% block meta_description %}See your bills, rent status, payments, and news.{% endblock %}
 
+{% block extra_css %}
+{{ block.super }}
+<style>
+  /* Dashboard-only mobile treatment; desktop keeps the existing portal layout. */
+  .tenant-dashboard-mobile-lease { display: none; }
+
+  @media (max-width: 799px) {
+    .tenant-dashboard {
+      width: 100%;
+      max-width: 42rem;
+      margin-inline: auto;
+      padding-bottom: 1.5rem;
+    }
+
+    .tenant-dashboard > :not(:first-child) {
+      margin-top: 1rem !important;
+      margin-bottom: 0 !important;
+    }
+
+    .tenant-dashboard-hero {
+      padding: 1.25rem;
+      border-radius: 1.5rem;
+      box-shadow: 0 18px 36px -24px rgba(15, 23, 42, .65);
+    }
+
+    .tenant-dashboard-hero h1 {
+      font-size: clamp(1.8rem, 7vw, 2.35rem);
+      line-height: 1.05;
+      overflow-wrap: anywhere;
+    }
+
+    .tenant-dashboard-hero .tenant-dashboard-email {
+      font-size: .8rem;
+      overflow-wrap: anywhere;
+    }
+
+    .tenant-dashboard-mobile-lease {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem;
+      margin-top: 1rem;
+      padding-top: .9rem;
+      border-top: 1px solid rgba(255, 255, 255, .14);
+    }
+
+    .tenant-dashboard-mobile-lease-label {
+      color: #cbd5e1;
+      font-size: .65rem;
+      font-weight: 800;
+      letter-spacing: .1em;
+      line-height: 1.35;
+      text-transform: uppercase;
+    }
+
+    .tenant-dashboard-mobile-lease-date {
+      margin-top: .2rem;
+      color: #fff;
+      font-size: .9rem;
+      font-weight: 800;
+    }
+
+    .tenant-dashboard-mobile-lease a {
+      min-height: 2.65rem;
+      flex: 0 0 auto;
+      padding: .65rem .85rem;
+      border-radius: .85rem;
+      background: #2563eb;
+      color: #fff;
+      font-size: .72rem;
+      font-weight: 800;
+      line-height: 1.2;
+      text-align: center;
+    }
+
+    .tenant-dashboard-extension-desktop { display: none; }
+
+    .tenant-dashboard-partial-alert {
+      padding: 1rem;
+      border-radius: 1.25rem;
+    }
+
+    .tenant-dashboard-billing {
+      border-radius: 1.5rem;
+      box-shadow: 0 12px 28px -24px rgba(15, 23, 42, .5);
+    }
+
+    .tenant-dashboard-billing-main { padding: 1.1rem; }
+
+    .tenant-dashboard-billing-title {
+      font-size: 1.25rem;
+      line-height: 1.2;
+    }
+
+    .tenant-dashboard-next-bill {
+      margin-top: 1rem;
+      padding: 1rem;
+      border-radius: 1.2rem;
+    }
+
+    .tenant-dashboard-next-bill strong {
+      font-size: clamp(2rem, 8vw, 2.6rem);
+      line-height: 1.05;
+      overflow-wrap: anywhere;
+    }
+
+    .tenant-dashboard-bill-actions {
+      margin-top: 1rem;
+      gap: .6rem;
+    }
+
+    .tenant-dashboard-bill-actions > * {
+      min-height: 2.9rem;
+      padding: .7rem .65rem;
+      border-radius: .9rem;
+      font-size: .75rem;
+    }
+
+    .tenant-dashboard-bill-metadata {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .tenant-dashboard-bill-metadata > div {
+      min-width: 0;
+      padding: .8rem .9rem;
+    }
+
+    .tenant-dashboard-bill-metadata strong {
+      font-size: .9rem;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+
+    .tenant-dashboard-movein {
+      border-radius: 1.2rem;
+      box-shadow: 0 14px 28px -24px rgba(15, 23, 42, .75);
+    }
+
+    .tenant-dashboard-movein-content { padding: 1rem; gap: .85rem; }
+    .tenant-dashboard-movein h2 { font-size: 1rem; }
+    .tenant-dashboard-movein-amount { padding-top: .75rem; }
+    .tenant-dashboard-movein-amount strong { font-size: 1.45rem; }
+
+    .tenant-dashboard-feed-card {
+      padding: 1rem;
+      border-radius: 1.35rem;
+      box-shadow: 0 8px 22px -22px rgba(15, 23, 42, .45);
+    }
+
+    .tenant-dashboard-feed-heading { margin-bottom: 1rem; }
+    .tenant-dashboard-feed-heading h2 { font-size: 1.2rem; line-height: 1.2; }
+    .tenant-dashboard-feed-heading p { font-size: .75rem; }
+
+    .tenant-dashboard-payment-row {
+      padding: .8rem .7rem .8rem 1rem;
+      border-radius: 1rem;
+      box-shadow: none;
+    }
+
+    .tenant-dashboard-payment-row:hover { transform: none; }
+    .tenant-dashboard-payment-row > div.ml-3 {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem;
+      margin-left: .45rem;
+    }
+
+    .tenant-dashboard-payment-row > div.ml-3 > div:first-child { min-width: 0; }
+    .tenant-dashboard-payment-row > div.ml-3 > div:first-child strong { font-size: 1rem; }
+    .tenant-dashboard-payment-row > div.ml-3 > div:last-child { flex: 0 0 auto; }
+    .tenant-dashboard-payment-ref {
+      max-width: min(58vw, 15rem);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: .58rem;
+      letter-spacing: .06em;
+    }
+
+    .tenant-dashboard-announcement {
+      padding: .9rem;
+      border-radius: 1rem;
+    }
+
+    .tenant-dashboard-announcement h3 { font-size: 1rem; }
+    .tenant-dashboard-announcement-empty { padding: 1.25rem .9rem; }
+  }
+
+  @media (max-width: 380px) {
+    .tenant-dashboard-mobile-lease { align-items: stretch; flex-direction: column; }
+    .tenant-dashboard-mobile-lease a { width: 100%; }
+    .tenant-dashboard-bill-metadata { grid-template-columns: 1fr; }
+    .tenant-dashboard-bill-actions { grid-template-columns: 1fr; }
+    .tenant-dashboard-payment-row > div.ml-3 { align-items: flex-start; flex-direction: column; }
+    .tenant-dashboard-payment-row > div.ml-3 > div:last-child { text-align: left; }
+  }
+</style>
+{% endblock %}
+
 {% block tenant_content %}
 
 <!-- SKELETON LOADER -->
-<div id="tenantDashboardSkeleton" class="space-y-6 animate-pulse">
+<div id="tenantDashboardSkeleton" class="tenant-dashboard-skeleton space-y-6 animate-pulse">
   <div class="h-40 bg-slate-200 rounded-3xl w-full"></div>
   <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
     <div class="h-64 bg-slate-200 rounded-3xl col-span-2"></div>
@@ -22,17 +222,17 @@
 
 <!-- MAIN CONTENT -->
 <div data-page-content class="hidden opacity-0 transition-opacity duration-700 ease-in-out">
-  <div class="max-w-7xl mx-auto space-y-8 pb-12">
+  <div class="tenant-dashboard max-w-7xl mx-auto space-y-5 md:space-y-8 pb-8 md:pb-12">
     
     <!-- 1. HEADER HERO (Bento Item 1) -->
-    <div class="relative overflow-hidden rounded-[2.5rem] bg-slate-950 p-8 sm:p-12 text-white shadow-2xl">
+    <div class="tenant-dashboard-hero relative overflow-hidden rounded-[2rem] md:rounded-[2.5rem] bg-slate-950 p-6 md:p-12 text-white shadow-xl md:shadow-2xl">
       <!-- Decorative Background Elements -->
       <div class="absolute -top-24 -right-24 w-96 h-96 bg-blue-600 rounded-full mix-blend-multiply filter blur-3xl opacity-50"></div>
       <div class="absolute -bottom-24 -left-24 w-72 h-72 bg-emerald-500 rounded-full mix-blend-multiply filter blur-3xl opacity-30"></div>
       
-      <div class="relative z-10 flex flex-col md:flex-row md:items-end md:justify-between gap-8">
+      <div class="relative z-10 flex flex-col md:flex-row md:items-end md:justify-between gap-5 md:gap-8">
         <div>
-          <div class="flex items-center gap-3 mb-6">
+          <div class="flex items-center gap-3 mb-4 md:mb-6">
             {% if all_active_leases.count > 1 and lease %}
               <div class="relative inline-block">
                 <select onchange="if(this.value) window.location.href='?lease_id='+this.value"
@@ -57,32 +257,49 @@
             {% endif %}
           </div>
           
-          <h1 class="text-4xl sm:text-6xl font-black tracking-tight mb-2">
+          <h1 class="text-3xl md:text-6xl font-black tracking-tight mb-1 md:mb-2">
             Hello, {% if profile and profile.first_name %}{{ profile.first_name }}{% else %}{{ request.user.username }}{% endif %}
           </h1>
-          <p class="text-slate-400 font-medium text-lg">{{ request.user.email }}</p>
+          <p class="tenant-dashboard-email text-slate-400 font-medium text-sm md:text-lg truncate max-w-full">{{ request.user.email }}</p>
         </div>
 
-        <div class="bg-white/10 backdrop-blur-lg border border-white/20 rounded-3xl p-5 text-right min-w-[180px]">
+        <div class="hidden md:block bg-white/10 backdrop-blur-lg border border-white/20 rounded-3xl p-5 text-right min-w-[180px]">
           <span class="text-[10px] font-black uppercase tracking-widest text-slate-300">Today</span>
           <strong class="block text-xl font-black text-white mt-1">{% now "F d, Y" %}</strong>
         </div>
       </div>
+
+      {% for extension_lease in lease_extension_leases %}
+        <div class="tenant-dashboard-mobile-lease">
+          <div class="min-w-0">
+            <p class="tenant-dashboard-mobile-lease-label">Lease active until · Unit {{ extension_lease.unit.number }}</p>
+            <p class="tenant-dashboard-mobile-lease-date">{{ extension_lease.end_date|date:"M d, Y" }}</p>
+            {% if extension_lease.open_extension_request.status == "PENDING" %}
+              <p class="mt-1 text-xs font-medium text-blue-100">Your request is waiting for review.</p>
+            {% elif extension_lease.open_extension_request.status == "NEEDS_REVISION" %}
+              <p class="mt-1 text-xs font-medium text-amber-200">An update to your request is needed.</p>
+            {% endif %}
+          </div>
+          <a href="{% url 'tenant_lease_extension_request' extension_lease.id %}">
+            {% if extension_lease.open_extension_request.status == "NEEDS_REVISION" %}Update request{% elif extension_lease.open_extension_request.status == "PENDING" %}View request{% else %}Extend lease{% endif %}
+          </a>
+        </div>
+      {% endfor %}
     </div>
 
     {% if partial_bill_alert %}
-      <div class="relative overflow-hidden rounded-[2rem] border border-amber-200 bg-gradient-to-br from-amber-50 via-orange-50 to-white p-6 sm:p-8 shadow-lg shadow-amber-100/60">
+      <div class="tenant-dashboard-partial-alert relative overflow-hidden rounded-[1.5rem] md:rounded-[2rem] border border-amber-200 bg-gradient-to-br from-amber-50 via-orange-50 to-white p-5 md:p-8 shadow-lg shadow-amber-100/60">
         <div class="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-amber-200/40 blur-2xl"></div>
-        <div class="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+        <div class="relative z-10 flex flex-col gap-4 md:gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div class="flex gap-4">
-            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 ring-1 ring-amber-200">
+            <div class="flex h-10 w-10 md:h-12 md:w-12 shrink-0 items-center justify-center rounded-xl md:rounded-2xl bg-amber-100 text-amber-700 ring-1 ring-amber-200">
               <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
               </svg>
             </div>
             <div>
               <span class="text-[10px] font-black uppercase tracking-widest text-amber-700">Partial Payment Notice</span>
-              <h2 class="mt-1 text-2xl font-black text-slate-950">A bill still has a remaining balance</h2>
+              <h2 class="mt-1 text-xl md:text-2xl font-black text-slate-950">A bill still has a remaining balance</h2>
               <p class="mt-2 text-sm font-bold leading-relaxed text-slate-600">
                 {{ partial_bill_alert.billing_month|date:"F Y" }} is partially paid. Remaining balance:
                 <strong class="text-amber-800">&#8369;{{ partial_bill_alert.total_balance|floatformat:2|intcomma }}</strong>.
@@ -104,7 +321,7 @@
     {% endif %}
 
     {% for extension_lease in lease_extension_leases %}
-      <section class="rounded-3xl border border-blue-100 bg-white p-5 shadow-sm sm:p-6">
+      <section class="tenant-dashboard-extension-desktop rounded-3xl border border-blue-100 bg-white p-5 shadow-sm sm:p-6">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p class="text-xs font-black uppercase tracking-widest text-blue-700">Lease term · Unit {{ extension_lease.unit.number }}</p>
@@ -124,174 +341,67 @@
       </section>
     {% endfor %}
 
-    <!-- 2. MAIN BENTO GRID -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-      
-      <!-- Current Billing Card -->
-      <div class="lg:col-span-2 rounded-[2.5rem] bg-white border border-slate-200 shadow-xl shadow-slate-200/50 overflow-hidden flex flex-col group">
-        <div class="p-8 sm:p-10 flex-1 flex flex-col justify-center {% if lease and lease.status == 'PENDING_PAYMENT' %}bg-gradient-to-br from-amber-50/70 to-white{% elif current_balance and current_balance.total_balance > 0 %}bg-gradient-to-br from-rose-50/50 to-white{% elif show_paid_hero %}bg-gradient-to-br from-emerald-50/50 to-white{% else %}bg-gradient-to-br from-slate-50 to-white{% endif %}">
-          <div class="flex items-center justify-between mb-8">
-            <span class="text-xs font-black uppercase tracking-widest {% if lease and lease.status == 'PENDING_PAYMENT' %}text-amber-700{% elif current_balance and current_balance.total_balance > 0 %}text-rose-600{% elif show_paid_hero %}text-emerald-600{% else %}text-slate-500{% endif %}">Current Billing</span>
-            {% if lease and lease.status == "PENDING_PAYMENT" %}
-              <span class="bg-amber-100 text-amber-800 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">Move-in pending</span>
-            {% elif current_balance and current_balance.status == "PARTIALLY_PAID" %}
-              <span class="bg-amber-100 text-amber-800 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">Partial</span>
-            {% elif current_balance and current_balance.total_balance > 0 %}
-              <span class="bg-rose-100 text-rose-800 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">Unpaid</span>
-            {% elif show_paid_hero %}
-              <span class="bg-emerald-100 text-emerald-800 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">Paid this month</span>
-            {% else %}
-              <span class="bg-slate-100 text-slate-700 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">No active lease</span>
-            {% endif %}
-          </div>
-          
-          <h2 class="text-5xl sm:text-7xl font-black text-slate-900 tracking-tighter mb-6">
-            {% if current_balance and current_balance.total_balance > 0 %}
-              &#8369;{{ current_balance.total_balance|floatformat:2|intcomma }}
-            {% elif lease and lease.status == "PENDING_PAYMENT" %}
-              Move-in pending
-            {% elif show_paid_hero and paid_hero_month %}
-              {{ paid_hero_month|date:"F Y" }} bill paid
-            {% elif lease %}
-              Billing not active yet
-            {% else %}
-              No active lease
-            {% endif %}
+    <!-- 2. BILLING STATEMENT -->
+    <section class="tenant-dashboard-billing overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-xl shadow-slate-200/50 md:rounded-[2.5rem]">
+      <div class="tenant-dashboard-billing-main p-6 md:p-10">
+        <div class="flex flex-col gap-3 min-[470px]:flex-row min-[470px]:items-center min-[470px]:justify-between">
+          <h2 class="tenant-dashboard-billing-title text-2xl font-black tracking-tight text-slate-950 md:text-4xl">
+            {% if current_balance and current_balance.billing_month %}{{ current_balance.billing_month|date:"F Y" }} Bill{% elif show_paid_hero and paid_hero_month %}{{ paid_hero_month|date:"F Y" }} Bill{% else %}Current Billing{% endif %}
           </h2>
+          {% if lease and lease.status == "PENDING_PAYMENT" %}
+            <span class="w-fit rounded-full bg-amber-100 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-amber-800">Move-in pending</span>
+          {% elif current_balance and current_balance.total_balance > 0 %}
+            <span class="w-fit rounded-full bg-rose-100 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-rose-800">Balance due</span>
+          {% elif show_paid_hero %}
+            <span class="w-fit rounded-full bg-emerald-100 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-emerald-800">Paid this month</span>
+          {% endif %}
+        </div>
+
+        <div class="tenant-dashboard-next-bill mt-6 rounded-[1.5rem] border border-slate-100 bg-gradient-to-br from-slate-50 via-blue-50/50 to-white p-5 md:mt-8 md:rounded-[2rem] md:p-8">
+          <div class="flex flex-col gap-4 min-[520px]:flex-row min-[520px]:items-start min-[520px]:justify-between">
+            <div>
+              <span class="text-[10px] font-black uppercase tracking-widest text-slate-600">Next bill{% if next_bill_preview %} · {{ next_bill_preview.billing_month|date:"M Y" }}{% endif %}</span>
+              <strong class="mt-2 block text-4xl font-black tracking-tight text-slate-950 md:text-6xl">{% if next_bill_preview %}&#8369;{{ next_bill_preview.total_due|floatformat:2|intcomma }}{% elif current_balance and current_balance.total_balance > 0 %}&#8369;{{ current_balance.total_balance|floatformat:2|intcomma }}{% else %}-{% endif %}</strong>
+              {% if lease and lease.parking_fee > 0 %}<p class="mt-2 text-sm font-semibold text-slate-600">Includes &#8369;{{ lease.parking_fee|floatformat:2|intcomma }} monthly parking fee</p>{% endif %}
+            </div>
+            {% if next_bill_preview %}<span class="w-fit rounded-full bg-amber-100 px-4 py-2 text-xs font-black text-amber-900">{{ next_due_label|default:"Due" }} {{ next_bill_preview.due_date|date:"M d, Y" }}</span>{% endif %}
+          </div>
 
           {% if current_balance %}
-            <div class="flex flex-wrap gap-6 text-sm font-bold text-slate-500">
-              <div class="bg-white/80 backdrop-blur-sm border border-slate-200 rounded-2xl px-5 py-3">Rent <strong class="text-slate-900 ml-2">&#8369;{{ current_balance.rent_balance|floatformat:2|intcomma }}</strong></div>
-              <div class="bg-white/80 backdrop-blur-sm border border-slate-200 rounded-2xl px-5 py-3">Water <strong class="text-slate-900 ml-2">&#8369;{{ current_balance.water_balance|floatformat:2|intcomma }}</strong></div>
-              <div class="bg-white/80 backdrop-blur-sm border border-slate-200 rounded-2xl px-5 py-3">Parking <strong class="text-slate-900 ml-2">&#8369;{{ current_balance.parking_balance|floatformat:2|intcomma }}</strong></div>
-              {% if current_balance.interest_balance > 0 %}
-                <div class="bg-rose-50 border border-rose-200 rounded-2xl px-5 py-3 text-rose-700">Late Fee <strong class="ml-2">&#8369;{{ current_balance.interest_balance|floatformat:2|intcomma }}</strong></div>
-              {% endif %}
+            <div class="mt-5 flex flex-wrap gap-2 text-xs font-bold text-slate-600">
+              <span class="rounded-xl border border-slate-200 bg-white px-3 py-2">Rent &#8369;{{ current_balance.rent_balance|floatformat:2|intcomma }}</span>
+              <span class="rounded-xl border border-slate-200 bg-white px-3 py-2">Water &#8369;{{ current_balance.water_balance|floatformat:2|intcomma }}</span>
+              <span class="rounded-xl border border-slate-200 bg-white px-3 py-2">Parking &#8369;{{ current_balance.parking_balance|floatformat:2|intcomma }}</span>
             </div>
-          {% elif lease and lease.status == "PENDING_PAYMENT" %}
-            <p class="text-lg font-bold text-amber-800">Your move-in payment must be confirmed before your lease becomes active.</p>
-          {% elif show_paid_hero %}
-            <p class="text-lg font-bold text-emerald-700">
-              Your {{ paid_hero_month|date:"F Y" }} monthly bill is settled.
-              {% if lease and lease.end_date %}Your lease remains active through {{ lease.end_date|date:"M d, Y" }}.{% endif %}
-            </p>
-          {% elif lease %}
-            <p class="text-lg font-bold text-slate-600">Monthly billing will appear after your lease is activated.</p>
-          {% else %}
-            <p class="text-lg font-bold text-slate-600">An active lease is needed before billing begins.</p>
           {% endif %}
-        </div>
-        
-        <!-- Call to Action Footer -->
-        <div class="bg-slate-50 border-t border-slate-100 p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div>
-            <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">{% if lease and lease.status == "PENDING_PAYMENT" %}Move-In Status{% elif current_balance and current_balance.total_balance > 0 %}Pay By{% elif show_paid_hero %}Billing Status{% else %}Status{% endif %}</span>
-            <strong class="block text-lg font-black text-slate-900">
-              {% if lease and lease.status == "PENDING_PAYMENT" %}
-                Awaiting confirmation
-              {% elif current_balance and current_balance.total_balance > 0 %}
-                {{ current_balance.due_date|date:"M d, Y" }}
-              {% elif show_paid_hero %}
-                Paid for this month
-              {% elif lease %}
-                Not active yet
-              {% else %}
-                No lease
-              {% endif %}
-            </strong>
-          </div>
-          <div class="w-full sm:w-auto">
-            {% if lease and lease.status == "PENDING_PAYMENT" %}
-              <span class="inline-block w-full text-center bg-orange-100 text-orange-800 border border-orange-200 px-8 py-4 rounded-2xl font-black text-sm uppercase tracking-wider">
-                Waiting for move-in confirmation
-              </span>
+
+          <div class="tenant-dashboard-bill-actions mt-6 grid grid-cols-1 gap-3 {% if current_balance and current_balance.total_balance > 0 or has_pending_payment %}min-[420px]:grid-cols-2{% endif %}">
+            {% if current_balance and current_balance.total_balance > 0 and not has_pending_payment %}
+              <a href="{% url 'tenant_pay_advance' %}" class="inline-flex min-h-12 items-center justify-center rounded-2xl bg-blue-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700">Pay Now</a>
             {% elif has_pending_payment %}
-              <span class="inline-block w-full text-center bg-orange-100 text-orange-800 border border-orange-200 px-8 py-4 rounded-2xl font-black text-sm uppercase tracking-wider">
-                Waiting for approval
-              </span>
-            {% elif current_balance and current_balance.total_balance > 0 %}
-              <a href="{% url 'tenant_pay_advance' %}" class="inline-block w-full text-center bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-2xl font-black text-sm uppercase tracking-wider transition-colors shadow-lg shadow-blue-600/30">
-                Pay Now
-              </a>
-            {% else %}
-              <a href="{% url 'tenant_billing' %}" class="inline-block w-full text-center bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-8 py-4 rounded-2xl font-black text-sm uppercase tracking-wider transition-colors">
-                View Billing
-              </a>
+              <span class="inline-flex min-h-12 items-center justify-center rounded-2xl bg-amber-100 px-5 py-3 text-sm font-black text-amber-800">Waiting for approval</span>
             {% endif %}
+            <a href="{% url 'tenant_billing' %}" class="inline-flex min-h-12 items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-slate-800 transition hover:bg-slate-50">View Billing</a>
           </div>
         </div>
       </div>
 
-      <!-- Next Bill Sidebar Card -->
-      <div class="rounded-[2.5rem] bg-slate-900 text-white p-8 sm:p-10 flex flex-col justify-between shadow-xl relative overflow-hidden">
-        <div class="absolute top-0 right-0 w-64 h-64 bg-blue-500 rounded-full mix-blend-screen filter blur-3xl opacity-20 transform translate-x-1/2 -translate-y-1/2"></div>
-        
-        <div class="relative z-10">
-          <span class="text-xs font-black uppercase tracking-widest text-slate-400">Next Bill</span>
-          <h2 class="text-4xl sm:text-5xl font-black tracking-tight mt-4">
-            {% if next_bill_preview %}&#8369;{{ next_bill_preview.total_due|floatformat:2|intcomma }}{% else %}-{% endif %}
-          </h2>
-          <p class="mt-2 text-base font-medium text-slate-300">
-            {% if next_bill_preview %}{{ next_bill_preview.billing_month|date:"F Y" }}{% elif lease and lease.status == "ACTIVE" %}Your next bill will appear in a future billing cycle{% else %}No upcoming bill available{% endif %}
-          </p>
+      <div class="tenant-dashboard-bill-metadata grid grid-cols-1 divide-y divide-slate-200 border-t border-slate-200 bg-slate-50 min-[560px]:grid-cols-2 min-[560px]:divide-x min-[560px]:divide-y-0">
+        <div class="px-6 py-5 md:px-10 md:py-7">
+          <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Move-in date</span>
+          <strong class="mt-1 block text-xl font-black text-slate-950 md:text-2xl">{% if lease %}{{ lease.start_date|date:"M d, Y" }}{% else %}-{% endif %}</strong>
         </div>
-        
-        {% if next_bill_preview %}
-          <div class="relative z-10 bg-white/10 backdrop-blur-md border border-white/10 rounded-3xl p-6 mt-8">
-            <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">{{ next_due_label|default:"Due Date" }}</span>
-            <strong class="block text-2xl font-black mt-2">{{ next_bill_preview.due_date|date:"M d, Y" }}</strong>
-          </div>
-        {% endif %}
-      </div>
-    </div>
-
-    <!-- 3. MINI STATS GRID -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-6">
-      <!-- Move-In Date Card -->
-      <div class="relative overflow-hidden bg-gradient-to-br from-slate-50 to-white border border-slate-200 rounded-[2rem] p-6 sm:p-8 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group">
-        <div class="absolute -right-6 -top-6 w-24 h-24 bg-slate-200 rounded-full mix-blend-multiply opacity-20 group-hover:scale-150 transition-transform duration-500"></div>
-        <div class="relative z-10">
-          <span class="text-[10px] font-black uppercase tracking-widest text-slate-500 block mb-3">Move-In Date</span>
-          <strong class="text-xl sm:text-2xl font-black text-slate-900 block">{% if lease %}{{ lease.start_date|date:"M d, Y" }}{% else %}-{% endif %}</strong>
+        <div class="px-6 py-5 md:px-10 md:py-7">
+          <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Unit &amp; rate</span>
+          <strong class="mt-1 block text-xl font-black text-slate-950 md:text-2xl">{% if lease %}{{ lease.unit.number }}{% else %}-{% endif %} · {% if total_monthly_rent %}&#8369;{{ total_monthly_rent|floatformat:2|intcomma }}/mo{% else %}-{% endif %}</strong>
         </div>
       </div>
-      
-      <!-- Monthly Rent Card -->
-      <div class="relative overflow-hidden bg-gradient-to-br from-emerald-50 to-white border border-emerald-100 rounded-[2rem] p-6 sm:p-8 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group">
-        <div class="absolute -right-6 -top-6 w-24 h-24 bg-emerald-200 rounded-full mix-blend-multiply opacity-30 group-hover:scale-150 transition-transform duration-500"></div>
-        <div class="relative z-10">
-          <span class="text-[10px] font-black uppercase tracking-widest text-emerald-600 block mb-3">Monthly Rent</span>
-          <strong class="text-xl sm:text-2xl font-black text-emerald-900 block">{% if total_monthly_rent %}&#8369;{{ total_monthly_rent|floatformat:2|intcomma }}{% else %}-{% endif %}</strong>
-          {% if lease and lease.parking_fee > 0 %}
-            <span class="text-[10px] font-bold text-emerald-700/80 mt-2 block uppercase tracking-wider">Incl. &#8369;{{ lease.parking_fee|floatformat:2|intcomma }} parking</span>
-          {% endif %}
-        </div>
-      </div>
-      
-      <!-- Next Bill Card -->
-      <div class="relative overflow-hidden bg-gradient-to-br from-indigo-50 to-white border border-indigo-100 rounded-[2rem] p-6 sm:p-8 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group">
-        <div class="absolute -right-6 -top-6 w-24 h-24 bg-indigo-200 rounded-full mix-blend-multiply opacity-30 group-hover:scale-150 transition-transform duration-500"></div>
-        <div class="relative z-10">
-          <span class="text-[10px] font-black uppercase tracking-widest text-indigo-600 block mb-3">Next Bill</span>
-          <strong class="text-xl sm:text-2xl font-black text-indigo-900 block">{% if next_billing_month %}{{ next_billing_month|date:"F Y" }}{% else %}-{% endif %}</strong>
-        </div>
-      </div>
-      
-      <!-- Next Pay Date Card -->
-      <div class="relative overflow-hidden bg-gradient-to-br from-amber-50 to-white border border-amber-100 rounded-[2rem] p-6 sm:p-8 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group">
-        <div class="absolute -right-6 -top-6 w-24 h-24 bg-amber-200 rounded-full mix-blend-multiply opacity-30 group-hover:scale-150 transition-transform duration-500"></div>
-        <div class="relative z-10">
-          <span class="text-[10px] font-black uppercase tracking-widest text-amber-600 block mb-3">Next Pay Date</span>
-          <strong class="text-xl sm:text-2xl font-black text-amber-900 block">{% if next_due_date %}{{ next_due_date|date:"M d, Y" }}{% else %}-{% endif %}</strong>
-        </div>
-      </div>
-    </div>
+    </section>
 
         <!-- Move In Card if applicable -->
     {% if move_in_payment %}
-      <div class="relative overflow-hidden rounded-[2.5rem] p-[2px] bg-gradient-to-r from-amber-400 via-yellow-500 to-orange-500 shadow-2xl">
-        <div class="absolute inset-0 bg-white/20 backdrop-blur-3xl animate-pulse"></div>
-        <div class="relative bg-slate-950 rounded-[2.4rem] p-8 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6 z-10">
+      <div class="tenant-dashboard-movein relative overflow-hidden rounded-[1.5rem] bg-slate-950 shadow-xl md:rounded-[2rem]">
+        <div class="tenant-dashboard-movein-content relative flex flex-col gap-5 p-6 min-[640px]:flex-row min-[640px]:items-center min-[640px]:justify-between md:p-8 z-10">
           <div class="absolute -left-12 top-1/2 -translate-y-1/2 w-32 h-32 bg-amber-500/20 rounded-full blur-2xl"></div>
           
           <div class="relative">
@@ -301,31 +411,25 @@
               </svg>
               <span class="text-xs font-black uppercase tracking-widest text-amber-500">Move-In Payment</span>
             </div>
-            <h2 class="text-3xl font-black text-white mt-1">Move-in payment</h2>
-            <p class="text-sm font-semibold text-slate-400 mt-2">This payment covers the initial move-in charges; the status shows whether it has been confirmed.</p>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h2 class="text-2xl font-black text-white">Move-in payment</h2>
+              <span class="px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest {% if move_in_payment.status == 'APPROVED' %}bg-emerald-500/20 text-emerald-400 border border-emerald-500/30{% else %}bg-amber-500/20 text-amber-400 border border-amber-500/30{% endif %}">{{ move_in_payment.status }}</span>
+            </div>
+            <p class="text-sm font-semibold text-slate-400 mt-2">{{ move_in_payment.payment_method }} · Ref: {{ move_in_payment.reference_code }}</p>
           </div>
-          <div class="relative flex flex-col md:items-end gap-3 border-t md:border-t-0 md:border-l border-white/10 pt-6 md:pt-0 md:pl-8">
-            <div class="flex items-center gap-4">
-              <strong class="text-4xl font-black text-white tracking-tight">&#8369;{{ move_in_payment.amount|floatformat:2|intcomma }}</strong>
-              <span class="px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest {% if move_in_payment.status == 'APPROVED' %}bg-emerald-500/20 text-emerald-400 border border-emerald-500/30{% else %}bg-amber-500/20 text-amber-400 border border-amber-500/30{% endif %}">
-                {{ move_in_payment.status }}
-              </span>
-            </div>
-            <div class="flex items-center gap-3 text-xs font-black uppercase tracking-widest text-slate-400 mt-2">
-              <span class="bg-white/10 px-3 py-1.5 rounded-xl text-white">{{ move_in_payment.payment_method }}</span>
-              <span class="opacity-60">Ref: {{ move_in_payment.reference_code }}</span>
-            </div>
+          <div class="tenant-dashboard-movein-amount relative shrink-0 border-t border-white/10 pt-4 min-[640px]:border-l min-[640px]:border-t-0 min-[640px]:pl-8 min-[640px]:pt-0">
+            <strong class="text-3xl font-black tracking-tight text-white md:text-4xl">&#8369;{{ move_in_payment.amount|floatformat:2|intcomma }}</strong>
           </div>
         </div>
       </div>
     {% endif %}
 
         <!-- 4. FEED SECTION (Payments & Updates) -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+    <div class="grid grid-cols-1 gap-5 md:gap-8">
       
       <!-- Recent Payments: Payment History -->
-      <div class="bg-slate-50 border border-slate-200 rounded-[2.5rem] p-8 sm:p-10 shadow-inner">
-        <div class="flex items-center justify-between mb-8">
+      <div class="tenant-dashboard-feed-card bg-slate-50 border border-slate-200 rounded-[1.75rem] md:rounded-[2.5rem] p-6 md:p-10 shadow-inner">
+        <div class="tenant-dashboard-feed-heading flex items-center justify-between gap-4 mb-5 md:mb-8">
           <div>
             <h2 class="text-2xl font-black text-slate-900">Payment History</h2>
             <p class="text-sm font-semibold text-slate-500 mt-1">Latest transaction records</p>
@@ -340,7 +444,7 @@
         <div class="space-y-4">
           {% for payment in recent_payments %}
             <!-- Wallet Card Item -->
-            <div class="relative overflow-hidden bg-white border border-slate-200 rounded-3xl p-5 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all group">
+            <div class="tenant-dashboard-payment-row relative overflow-hidden bg-white border border-slate-200 rounded-2xl md:rounded-3xl p-4 md:p-5 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all group">
               <!-- Side Color Strip -->
               <div class="absolute left-0 top-0 bottom-0 w-2 {% if payment.status == 'APPROVED' %}bg-emerald-500{% elif payment.status == 'PENDING' %}bg-amber-500{% else %}bg-rose-500{% endif %} group-hover:w-3 transition-all duration-300"></div>
               
@@ -348,7 +452,7 @@
                 <div class="flex items-center gap-4">
                   <div>
                     <strong class="text-xl font-black text-slate-900">&#8369;{{ payment.amount|floatformat:2|intcomma }}</strong>
-                    <p class="text-[10px] font-black uppercase tracking-widest text-slate-400 mt-1">
+                    <p class="tenant-dashboard-payment-ref text-[10px] font-black uppercase tracking-widest text-slate-400 mt-1">
                       {{ payment.payment_method }} &bull; {{ payment.reference_code }}
                     </p>
                   </div>
@@ -387,19 +491,19 @@
       </div>
 
       <!-- Updates: Timeline Layout -->
-      <div class="bg-white border border-slate-200 rounded-[2.5rem] p-8 sm:p-10 shadow-lg">
-        <div class="mb-10">
+      <div class="tenant-dashboard-feed-card bg-white border border-slate-200 rounded-[1.75rem] md:rounded-[2.5rem] p-6 md:p-10 shadow-lg">
+        <div class="tenant-dashboard-feed-heading mb-6 md:mb-10">
           <h2 class="text-2xl font-black text-slate-900">Notice Board</h2>
           <p class="text-sm font-semibold text-slate-500 mt-1">Announcements & Building Updates</p>
         </div>
         
-        <div class="relative pl-6 space-y-8 border-l-2 border-slate-100">
+        <div class="relative pl-5 md:pl-6 space-y-5 md:space-y-8 border-l-2 border-slate-100">
           {% for a in announcements %}
             <div class="relative">
               <!-- Timeline Dot -->
               <div class="absolute -left-[31px] top-1.5 w-4 h-4 bg-white border-4 border-blue-500 rounded-full shadow-sm"></div>
               
-              <div class="bg-slate-50 hover:bg-blue-50/50 border border-slate-100 hover:border-blue-100 rounded-2xl p-5 transition-colors">
+              <div class="tenant-dashboard-announcement bg-slate-50 hover:bg-blue-50/50 border border-slate-100 hover:border-blue-100 rounded-2xl p-5 transition-colors">
                 <div class="flex items-center gap-3 mb-2">
                   <span class="text-[10px] font-black uppercase tracking-widest text-blue-600 bg-blue-100 px-2 py-1 rounded-md">{{ a.created_at|date:"M d, Y" }}</span>
                 </div>
@@ -408,7 +512,7 @@
               </div>
             </div>
           {% empty %}
-            <div class="border-2 border-dashed border-slate-200 rounded-3xl p-10 text-center bg-slate-50 relative ml-4">
+            <div class="tenant-dashboard-announcement-empty border-2 border-dashed border-slate-200 rounded-3xl p-10 text-center bg-slate-50 relative ml-4">
               <div class="absolute -left-[31px] top-1/2 -translate-y-1/2 w-4 h-4 bg-white border-4 border-slate-300 rounded-full shadow-sm"></div>
               <strong class="text-lg font-black text-slate-900 block">No updates for now</strong>
               <span class="text-sm font-semibold text-slate-500 mt-2 block">Announcements will appear when posted by the admin.</span>

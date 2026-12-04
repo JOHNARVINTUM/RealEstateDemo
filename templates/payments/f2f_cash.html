@@ -18,10 +18,10 @@
 
   <!-- Page Header (Mega-Card Style) -->
   <div class="mb-10 relative rounded-[3rem] p-1 overflow-hidden shadow-2xl bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-600">
-    <div class="bg-white rounded-[2.9rem] overflow-hidden flex flex-col lg:flex-row">
+    <div class="bg-white rounded-[2.9rem] overflow-hidden flex flex-col xl:flex-row">
       
       <!-- Left Side -->
-      <div class="flex-1 p-8 sm:p-12 bg-emerald-50/30">
+      <div class="flex-1 p-5 sm:p-12 bg-emerald-50/30">
         <div class="flex flex-wrap items-center gap-3 mb-6">
           <span class="text-xs font-black uppercase tracking-widest text-emerald-600">
             Cash Payment
@@ -29,7 +29,7 @@
           <span class="bg-emerald-100 text-emerald-800 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest border border-emerald-200">Face-to-Face</span>
         </div>
 
-        <h2 class="text-5xl sm:text-6xl font-black tracking-tight text-slate-900 mb-2">
+        <h2 class="text-3xl sm:text-6xl font-black tracking-tight text-slate-900 mb-2">
           Pay in Cash
         </h2>
         <p class="text-sm font-bold text-slate-500 max-w-xl">
@@ -38,11 +38,11 @@
       </div>
 
       <!-- Right Side -->
-      <div class="lg:w-96 flex flex-col justify-center p-8 sm:p-12 bg-emerald-50 border-t lg:border-t-0 lg:border-l border-emerald-100">
+      <div class="xl:w-96 flex flex-col justify-center p-5 sm:p-12 bg-emerald-50 border-t xl:border-t-0 xl:border-l border-emerald-100">
         <span class="text-[10px] font-black uppercase tracking-widest text-emerald-600 block mb-2">
           Amount to Pay
         </span>
-        <strong class="text-5xl font-black text-slate-900 tracking-tight block">
+        <strong class="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight block">
           &#8369;{{ amount_to_pay|floatformat:2|intcomma }}
         </strong>
         <p class="mt-4 text-sm font-bold leading-relaxed text-emerald-800/80">
@@ -62,11 +62,11 @@
     </div>
   {% endif %}
 
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 xl:gap-12">
 
     <!-- Payment Summary -->
     <div class="lg:col-span-7 flex flex-col gap-6">
-      <div class="bg-white border border-slate-200 rounded-[2.5rem] p-8 sm:p-10 shadow-sm flex flex-col justify-between h-full">
+      <div class="bg-white border border-slate-200 rounded-[2.5rem] p-5 sm:p-10 shadow-sm flex flex-col justify-between h-full">
         <div>
           <div class="border-b border-slate-100 pb-6 mb-8">
             <h2 class="text-2xl font-black text-slate-900">Payment Summary</h2>
@@ -111,7 +111,7 @@
 
     <!-- Scheduling Form -->
     <div class="lg:col-span-5 flex flex-col gap-6">
-      <div class="bg-white border border-slate-200 rounded-[2.5rem] p-8 sm:p-10 shadow-sm flex flex-col justify-between h-full">
+      <div class="bg-white border border-slate-200 rounded-[2.5rem] p-5 sm:p-10 shadow-sm flex flex-col justify-between h-full">
         <div>
           <div class="border-b border-slate-100 pb-6 mb-8">
             <h2 class="text-2xl font-black text-slate-900">Set Schedule</h2>

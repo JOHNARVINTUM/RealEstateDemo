@@ -1,9 +1,29 @@
 {% extends "admin_portal/base.html" %}
 {% load humanize %}
 {% block title %}Billed This Month | RealEstate360+{% endblock %}
+{% block extra_head %}
+<style>
+  .analytics-page { max-width: 80rem; }
+  .analytics-header { background: radial-gradient(circle at top right, #ecfdf5, #ffffff 52%); }
+  .analytics-filter { background: rgba(255, 255, 255, .72); }
+  .summary-card { position: relative; overflow: hidden; }
+  .summary-card::after { content: ""; position: absolute; inset: auto -1.5rem -1.5rem auto; width: 4rem; height: 4rem; border-radius: 9999px; background: currentColor; opacity: .035; }
+  .summary-card-primary { background: linear-gradient(145deg, #064e3b, #047857); color: white; border-color: #047857; }
+  .summary-card-primary p { color: inherit !important; }
+  .summary-card-primary .summary-muted { color: #d1fae5 !important; }
+  .bill-card { box-shadow: 0 10px 30px rgba(15, 23, 42, .06); }
+  @media (max-width: 639px) {
+    #monthly-summary p.text-3xl { font-size: 1.5rem; line-height: 2rem; }
+    #monthly-summary p.text-2xl { font-size: 1.25rem; line-height: 1.75rem; }
+    .analytics-header { border-radius: 1.25rem; }
+    .analytics-filter { padding: .75rem; border: 1px solid #e2e8f0; border-radius: 1rem; }
+  }
+  #monthly-summary p.text-2xl, #monthly-summary p.text-3xl { font-variant-numeric: tabular-nums; white-space: nowrap; }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto font-sans text-slate-900 space-y-6 pb-12">
+<div class="analytics-page mx-auto font-sans text-slate-900 space-y-5 sm:space-y-6 pb-12">
 
   <!-- Navigation: Consistent Back Button -->
   <nav class="flex items-center pt-4 sm:pt-6 mb-6">
@@ -16,14 +36,14 @@
   </nav>
 
   <!-- Studio Header -->
-  <header class="bg-white border border-slate-200 rounded-xl p-8 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-    <div>
+  <header class="analytics-header border border-emerald-100 rounded-2xl p-4 sm:p-6 lg:p-8 shadow-sm flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
+    <div class="min-w-0">
       <div class="flex items-center gap-2 mb-1">
         <span class="inline-block w-3 h-3 rounded-full bg-emerald-500"></span>
-        <span class="text-sm font-semibold text-slate-700">Financial Analytics</span>
+        <span class="text-xs font-black uppercase tracking-[0.16em] text-emerald-700">Financial Analytics</span>
       </div>
-      <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 leading-tight">{% if payment_filter == "unpaid" %}Unpaid Bills This Month{% else %}Collected This Month{% endif %}</h1>
-      <p class="text-base text-slate-700 mt-1 leading-relaxed">
+      <h1 class="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 leading-tight">{% if payment_filter == "unpaid" %}Unpaid Bills This Month{% else %}Collected This Month{% endif %}</h1>
+      <p class="text-sm sm:text-base text-slate-700 mt-1 leading-relaxed">
         {% if payment_filter == "unpaid" %}
           {{ target_month|date:"F Y" }} — bills with no payment recorded yet.
         {% else %}
@@ -33,14 +53,14 @@
     </div>
 
     <!-- Month Switcher -->
-    <form method="get" class="flex flex-wrap items-center gap-2">
-      <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">View Month:</label>
+    <form method="get" class="analytics-filter grid w-full grid-cols-1 min-[360px]:grid-cols-2 xl:flex xl:w-auto xl:flex-wrap items-center gap-2">
+      <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">View month</label>
       <input type="month" name="month" value="{{ target_month|date:'Y-m' }}"
-             class="px-3 py-2 border border-slate-300 rounded-lg text-sm font-medium text-slate-800 focus:ring-2 focus:ring-slate-400 outline-none"
+             class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm font-medium text-slate-800 focus:ring-2 focus:ring-slate-400 outline-none"
              onchange="this.form.submit()">
       <label for="payment-status" class="text-xs font-bold text-slate-500 uppercase tracking-wider">Show:</label>
       <select id="payment-status" name="payment_status"
-              class="px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-slate-400 outline-none"
+              class="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-slate-400 outline-none"
               onchange="this.form.submit()">
         <option value="paid" {% if payment_filter == "paid" %}selected{% endif %}>Paid</option>
         <option value="unpaid" {% if payment_filter == "unpaid" %}selected{% endif %}>Unpaid</option>
@@ -49,35 +69,35 @@
   </header>
 
   <!-- Summary Totals -->
-  <section class="grid grid-cols-2 md:grid-cols-5 gap-4">
-    <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm border-t-4 border-t-emerald-600 flex flex-col justify-between hover:shadow-md transition-all hover:shadow-md hover:-translate-y-1 transition-all duration-300">
+  <section id="monthly-summary" class="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
+    <div class="summary-card summary-card-primary min-w-0 border rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between hover:shadow-md hover:-translate-y-1 transition-all duration-300">
       <div>
         <p class="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">{% if payment_filter == "unpaid" %}Total Outstanding{% else %}Total Collected{% endif %}</p>
         <p class="text-3xl font-black text-slate-900 tracking-tight">₱{{ grand_total|floatformat:2|intcomma }}</p>
       </div>
-      <p class="text-xs font-bold text-slate-500 mt-3">
+      <p class="summary-muted text-xs font-bold mt-3">
         {{ bills|length }} {% if payment_filter == "unpaid" %}unpaid bill{{ bills|length|pluralize }}{% else %}bill{{ bills|length|pluralize }} with payment{% endif %} / {{ total_bills }} total
       </p>
     </div>
-    <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm border-t-4 border-t-blue-500 flex flex-col justify-between hover:shadow-md transition-all hover:shadow-md hover:-translate-y-1 transition-all duration-300">
+    <div class="summary-card min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm border-t-4 border-t-blue-500 flex flex-col justify-between hover:shadow-md hover:-translate-y-1 transition-all duration-300">
       <div>
         <p class="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">{% if payment_filter == "unpaid" %}Outstanding Rent{% else %}Base Rent{% endif %}</p>
         <p class="text-2xl font-black text-slate-900 tracking-tight">₱{{ total_rent|floatformat:2|intcomma }}</p>
       </div>
     </div>
-    <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm border-t-4 border-t-cyan-500 flex flex-col justify-between hover:shadow-md transition-all hover:shadow-md hover:-translate-y-1 transition-all duration-300">
+    <div class="summary-card min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm border-t-4 border-t-cyan-500 flex flex-col justify-between hover:shadow-md hover:-translate-y-1 transition-all duration-300">
       <div>
         <p class="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">{% if payment_filter == "unpaid" %}Outstanding Water{% else %}Water{% endif %}</p>
         <p class="text-2xl font-black text-slate-900 tracking-tight">₱{{ total_water|floatformat:2|intcomma }}</p>
       </div>
     </div>
-    <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm border-t-4 border-t-amber-500 flex flex-col justify-between hover:shadow-md transition-all hover:shadow-md hover:-translate-y-1 transition-all duration-300">
+    <div class="summary-card min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm border-t-4 border-t-amber-500 flex flex-col justify-between hover:shadow-md hover:-translate-y-1 transition-all duration-300">
       <div>
         <p class="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">{% if payment_filter == "unpaid" %}Outstanding Parking{% else %}Parking{% endif %}</p>
         <p class="text-2xl font-black text-slate-900 tracking-tight">₱{{ total_parking|floatformat:2|intcomma }}</p>
       </div>
     </div>
-    <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm border-t-4 border-t-rose-500 flex flex-col justify-between hover:shadow-md transition-all hover:shadow-md hover:-translate-y-1 transition-all duration-300">
+    <div class="summary-card min-w-0 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm border-t-4 border-t-rose-500 flex flex-col justify-between hover:shadow-md hover:-translate-y-1 transition-all duration-300">
       <div>
         <p class="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">{% if payment_filter == "unpaid" %}Outstanding Interest{% else %}Interest{% endif %}</p>
         <p class="text-2xl font-black text-slate-900 tracking-tight">₱{{ total_interest|floatformat:2|intcomma }}</p>
@@ -104,12 +124,27 @@
 
   <!-- Bills Table -->
   <div class="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
-    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+    <div class="px-4 sm:px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
       <h2 class="text-sm font-extrabold text-slate-700 uppercase tracking-wider">{% if payment_filter == "unpaid" %}Unpaid Bills Breakdown{% else %}Paid Bills Breakdown{% endif %}</h2>
       <span class="text-xs text-slate-400 font-medium">{% if payment_filter == "unpaid" %}Outstanding = remaining bill balance{% else %}Total Collected = Rent + Water + Parking + Interest{% endif %}</span>
     </div>
-    <div class="overflow-x-auto">
-      <table class="w-full text-sm text-left">
+    <div class="xl:hidden space-y-3 p-3 sm:p-4">
+      {% for bill in bills %}
+      {% with tenant=bill.lease.tenant %}
+      <article class="bill-card rounded-2xl border border-slate-200 bg-white p-4">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0"><p class="text-[10px] font-black uppercase tracking-[0.14em] text-slate-400">Unit {{ bill.lease.unit.number }}</p><h3 class="mt-1 truncate text-sm font-extrabold text-slate-900">{% if tenant.tenantprofile %}{{ tenant.tenantprofile.full_name }}{% else %}{{ tenant.email }}{% endif %}</h3></div>
+          {% if bill.status == "PAID" %}<span class="shrink-0 px-2 py-1 bg-emerald-100 text-emerald-800 text-[10px] font-bold rounded-full uppercase tracking-wide">Paid</span>{% elif bill.status == "PARTIALLY_PAID" %}<span class="shrink-0 px-2 py-1 bg-amber-100 text-amber-800 text-[10px] font-bold rounded-full uppercase tracking-wide">Partial</span>{% else %}<span class="shrink-0 px-2 py-1 bg-rose-100 text-rose-800 text-[10px] font-bold rounded-full uppercase tracking-wide">Unpaid</span>{% endif %}
+        </div>
+        <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-y border-slate-100 py-3 text-xs"><div><span class="block text-slate-400">Rent</span><strong class="text-slate-800">{% if bill.display_rent > 0 %}&#8369;{{ bill.display_rent|floatformat:2|intcomma }}{% else %}&mdash;{% endif %}</strong></div><div><span class="block text-slate-400">Water</span><strong class="text-slate-800">{% if bill.display_water > 0 %}&#8369;{{ bill.display_water|floatformat:2|intcomma }}{% else %}&mdash;{% endif %}</strong></div><div><span class="block text-slate-400">Parking</span><strong class="text-amber-700">{% if bill.display_parking > 0 %}&#8369;{{ bill.display_parking|floatformat:2|intcomma }}{% else %}&mdash;{% endif %}</strong></div><div><span class="block text-slate-400">Interest</span><strong class="text-rose-600">{% if bill.display_interest > 0 %}&#8369;{{ bill.display_interest|floatformat:2|intcomma }}{% else %}&mdash;{% endif %}</strong></div></div>
+        <div class="mt-3 flex items-center justify-between"><span class="text-xs font-bold text-slate-500">{% if payment_filter == "unpaid" %}Outstanding{% else %}Total collected{% endif %}</span><strong class="text-lg font-black tabular-nums text-slate-900">&#8369;{{ bill.display_total|floatformat:2|intcomma }}</strong></div>
+      </article>
+      {% endwith %}
+      {% empty %}<p class="px-4 py-8 text-center text-sm font-medium text-slate-400">No {% if payment_filter == "unpaid" %}unpaid{% else %}paid{% endif %} bills for {{ target_month|date:"F Y" }} yet.</p>
+      {% endfor %}
+    </div>
+    <div class="hidden xl:block overflow-x-auto" tabindex="0" aria-label="Bills table. Swipe horizontally to view all columns.">
+      <table class="w-full min-w-[760px] text-sm text-left">
         <thead class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
           <tr>
             <th class="px-4 py-3">Unit</th>
@@ -180,28 +215,6 @@
         {% endif %}
       </table>
     </div>
-  </div>
-
-  <!-- Formula Explainer -->
-  <div class="bg-slate-50 border border-slate-200 rounded-xl p-6">
-    <p class="text-[11px] font-black text-slate-400 uppercase tracking-widest mb-3">How "Billed This Month" is Calculated</p>
-    <p class="text-sm text-slate-600 font-bold">
-      {% if payment_filter == "unpaid" %}
-        <span class="text-slate-900 bg-white px-2 py-1 rounded border border-slate-200">Total Outstanding</span> =
-        <span class="text-blue-700 bg-blue-50 px-2 py-1 rounded border border-blue-100">Remaining Rent</span> +
-        <span class="text-cyan-700 bg-cyan-50 px-2 py-1 rounded border border-cyan-100">Remaining Water</span> +
-        <span class="text-amber-700 bg-amber-50 px-2 py-1 rounded border border-amber-100">Remaining Parking</span> +
-        <span class="text-rose-700 bg-rose-50 px-2 py-1 rounded border border-rose-100">Remaining Interest</span>
-        <span class="block mt-3 text-xs font-medium text-slate-500">Summed from outstanding balances on unpaid bills for {{ target_month|date:"F Y" }}. Total balances can also include maintenance charges.</span>
-      {% else %}
-        <span class="text-slate-900 bg-white px-2 py-1 rounded border border-slate-200">Total Collected</span> =
-        <span class="text-blue-700 bg-blue-50 px-2 py-1 rounded border border-blue-100">Rent</span> +
-        <span class="text-cyan-700 bg-cyan-50 px-2 py-1 rounded border border-cyan-100">Water</span> +
-        <span class="text-amber-700 bg-amber-50 px-2 py-1 rounded border border-amber-100">Parking</span> +
-        <span class="text-rose-700 bg-rose-50 px-2 py-1 rounded border border-rose-100">Interest</span>
-        <span class="block mt-3 text-xs font-medium text-slate-500">Summed from actual payments received for {{ target_month|date:"F Y" }}. Includes partial payments (e.g. rent-only or water-only).</span>
-      {% endif %}
-    </p>
   </div>
 
 </div>

@@ -54,6 +54,8 @@
           <span class="inline-flex items-center gap-2">
             {% if payment.payment_method == "GCASH" %}
               <span class="font-semibold text-slate-900 text-base">GCash</span>
+            {% elif payment.payment_method == "BANK" %}
+              <span class="font-semibold text-slate-900 text-base">Bank Transfer</span>
             {% elif payment.payment_method == "PAYMONGO" %}
               <span class="font-semibold text-slate-900 text-base">{{ payment_method_label }}</span>
               {% if paymongo_method_label %}
@@ -117,6 +119,19 @@
           <p class="text-amber-800 text-sm">{{ payment.schedule_admin_note }}</p>
         </div>
       </div>
+      {% endif %}
+
+      {% if payment.payment_proof %}
+      <section class="mt-8 pt-8 border-t border-slate-100" aria-labelledby="payment-proof-heading">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 id="payment-proof-heading" class="text-lg font-bold text-slate-900">Payment proof</h3>
+            <p class="text-sm text-slate-600">Receipt uploaded by the tenant for this payment.</p>
+          </div>
+          <a href="{{ payment.payment_proof.url }}" target="_blank" rel="noopener" class="inline-flex items-center rounded-lg border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">Open full size</a>
+        </div>
+        <iframe src="{{ payment.payment_proof.url }}" title="Payment proof for {{ payment.reference_code }}" class="h-[30rem] w-full rounded-xl border border-slate-200 bg-slate-50" loading="lazy"></iframe>
+      </section>
       {% endif %}
       
       {% if payment.tenant_note %}
@@ -223,7 +238,7 @@
   <!-- Action Controls -->
   <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-wrap items-center gap-3">
     {% if payment.status == "PENDING" %}
-      {% if payment.payment_method == "GCASH" or payment.payment_method == "PAYMONGO" %}
+      {% if payment.payment_method == "GCASH" or payment.payment_method == "BANK" or payment.payment_method == "PAYMONGO" %}
         <form method="post" action="{% url 'admin_approve_payment' payment.id %}" class="inline-block" data-loading-form>
           {% csrf_token %}
           <button type="submit" data-loading-button data-loading-text="Approving..." class="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-bold text-sm transition-all shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/40 hover:-translate-y-0.5 flex items-center gap-2">

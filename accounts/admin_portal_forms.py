@@ -11,6 +11,7 @@ from rentals.notification_copy import tenant_added_notification_copy
 from rentals.services import generate_tenant_password, send_tenant_credentials_email
 from announcements.models import Announcement, HomepageBanner, BusinessProfile, LandingPageSection, LandingPageFeature
 from billing.models import MonthlyBill
+from payments.models import PaymentAccount
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -1213,6 +1214,63 @@ class ContactSectionForm(BusinessProfileForm):
         widgets = {
             "contact_description": forms.Textarea(attrs={"rows": 4}),
         }
+
+
+class PaymentAccountForm(forms.ModelForm):
+    """Custom portal form for payment coordinates shown to tenants."""
+
+    class Meta:
+        model = PaymentAccount
+        fields = [
+            "method",
+            "label",
+            "account_name",
+            "account_number",
+            "bank_name",
+            "qr_code",
+            "instructions",
+            "is_enabled",
+            "display_order",
+        ]
+        widgets = {
+            "instructions": forms.Textarea(attrs={"rows": 4}),
+            "display_order": forms.NumberInput(attrs={"min": 0}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        input_class = (
+            "w-full px-4 py-3.5 bg-slate-50 border-2 border-slate-100 rounded-xl "
+            "text-base font-bold text-slate-900 focus:bg-white focus:border-indigo-500 "
+            "transition-all outline-none"
+        )
+        for field in self.fields.values():
+            if isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs.update({
+                    "class": "w-5 h-5 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500 cursor-pointer"
+                })
+            elif isinstance(field.widget, forms.ClearableFileInput):
+                field.widget.attrs.update({"class": "block w-full text-sm font-bold text-slate-700"})
+            else:
+                field.widget.attrs.update({"class": input_class})
+
+        self.fields["label"].help_text = "Short tenant-facing label, for example: Main GCash."
+        self.fields["display_order"].help_text = "Lower numbers appear first in the tenant carousel."
+        self.fields["is_enabled"].help_text = "Only enabled accounts are visible to tenants."
+
+    def clean(self):
+        cleaned_data = super().clean()
+        bank_name = (cleaned_data.get("bank_name") or "").strip()
+        if cleaned_data.get("method") == PaymentAccount.METHOD_BANK:
+            if not bank_name:
+                self.add_error("bank_name", "Bank name is required for a bank transfer account.")
+            cleaned_data["bank_name"] = bank_name
+        else:
+            # Do not carry a bank name over when an existing account is changed
+            # from bank transfer to GCash; it would be shown as misleading
+            # tenant-facing payment information.
+            cleaned_data["bank_name"] = ""
+        return cleaned_data
 
 
 class FooterSectionForm(BusinessProfileForm):

@@ -47,16 +47,16 @@
     .maintenance-table .col-visit .text-sm { font-size: .72rem; line-height: 1.15; }
   }
 </style>
-<div class="maintenance-queue-wrapper max-w-7xl mx-auto font-sans text-slate-900 space-y-6 pb-12 px-2 sm:px-4 lg:px-6 py-4 sm:py-6 overflow-x-hidden w-full max-w-full">
+<div class="maintenance-queue-wrapper max-w-7xl mx-auto font-sans text-slate-900 space-y-6 pb-12 px-2 sm:px-4 xl:px-6 py-4 sm:py-6 overflow-x-hidden w-full max-w-full">
   
   <!-- Studio Top Title Block -->
-  <header class="bg-white border border-slate-200 rounded-xl p-8 shadow-xs">
+  <header class="bg-white border border-slate-200 rounded-xl p-5 sm:p-8 shadow-xs">
     <div>
       <div class="flex items-center gap-2 mb-1">
         <span class="inline-block w-3 h-3 rounded-full bg-rose-600"></span>
         <span class="text-sm font-semibold text-slate-700">{% if is_staff_portal %}Assigned Repairs{% else %}Manage Repairs{% endif %}</span>
       </div>
-      <h1 class="text-3xl md:text-4xl font-black tracking-tight text-slate-900 leading-tight">{% if is_staff_portal %}Assigned Maintenance{% else %}Maintenance{% endif %}</h1>
+      <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-slate-900 leading-tight">{% if is_staff_portal %}Assigned Maintenance{% else %}Maintenance{% endif %}</h1>
       <p class="text-base text-slate-600 mt-2 font-bold leading-relaxed">{% if is_staff_portal %}Review only the maintenance work assigned to you and keep the progress updated.{% else %}Keep track of repairs, review new requests, assign staff, and check completed jobs.{% endif %}</p>
     </div>
   </header>
@@ -157,7 +157,7 @@
   {% endif %}
 
   <!-- Summary Metric Overview Cards -->
-  <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+  <section class="grid grid-cols-1 min-[390px]:grid-cols-2 xl:grid-cols-4 gap-6">
     
     <!-- Total Requests -->
     <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-xs border-l-4 border-l-slate-800 flex flex-col justify-between hover:shadow-md hover:-translate-y-1 transition-all duration-300">
@@ -206,10 +206,10 @@
   </section>
 
   <!-- Filters -->
-  <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-xs flex flex-col md:flex-row items-center justify-between gap-6 mb-6">
+  <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-xs flex flex-col xl:flex-row items-center justify-between gap-6 mb-6">
     
     <!-- Search -->
-    <div class="w-full md:flex-1 md:max-w-[300px] lg:max-w-md">
+    <div class="w-full xl:flex-1 xl:max-w-md">
       <form method="get" class="relative">
         <input type="text" name="q" value="{{ q }}" placeholder="Search for names, units..." 
                class="w-full pl-12 pr-4 py-3 bg-white border-2 border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:border-slate-800 focus:ring-0 transition-all outline-none">
@@ -310,7 +310,20 @@
         </div>
       </div>
     </div>
-    <div class="maintenance-table-scroll custom-scrollbar" role="region" aria-label="Maintenance records" tabindex="0">
+    <div class="xl:hidden divide-y divide-slate-200">
+      {% for r in page_obj %}
+      <article class="space-y-4 p-4">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0 flex items-center gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-sm font-black text-slate-800">{% if r.tenant.tenantprofile.first_name %}{{ r.tenant.tenantprofile.first_name|first|upper }}{% else %}{{ r.tenant.email|first|upper }}{% endif %}</span><div class="min-w-0"><h3 class="truncate text-sm font-black text-slate-900">{% if r.tenant.tenantprofile.first_name %}{{ r.tenant.tenantprofile.first_name }} {{ r.tenant.tenantprofile.last_name }}{% else %}{{ r.tenant.email }}{% endif %}</h3><p class="mt-1 text-xs font-bold text-indigo-600">{% if r.display_unit_number %}Unit #{{ r.display_unit_number }}{% else %}Unit unavailable{% endif %}</p></div></div>
+          {% if r.priority == 'HIGH' or r.priority == 'URGENT' %}<span class="shrink-0 rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-black uppercase text-rose-700">{{ r.priority }}</span>{% elif r.priority == 'MEDIUM' %}<span class="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-black uppercase text-amber-700">Medium</span>{% else %}<span class="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-black uppercase text-slate-600">Low</span>{% endif %}
+        </div>
+        <p class="line-clamp-2 text-sm font-medium leading-relaxed text-slate-600">{{ r.description }}</p>
+        <div class="flex flex-wrap gap-2"><span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase text-slate-700">{{ r.get_category_display }}</span>{% if r.review_status == 'PENDING' %}<span class="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold uppercase text-amber-700">Pending review</span>{% elif r.status == 'RESOLVED' %}<span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase text-emerald-700">Fixed</span>{% elif r.status == 'IN_PROGRESS' %}<span class="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-bold uppercase text-indigo-700">Being fixed</span>{% else %}<span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase text-slate-700">Waiting</span>{% endif %}</div>
+        <div class="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3"><span class="min-w-0 text-xs font-semibold text-slate-600">{% if r.admin_scheduled_at %}Visit: {{ r.admin_scheduled_at|date:"M j, Y g:i A" }}{% elif r.requested_schedule_at %}Requested: {{ r.requested_schedule_at|date:"M j, Y g:i A" }}{% else %}No visit preference{% endif %}</span><a href="{% url 'admin_update_maintenance' r.id %}" class="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-xl bg-slate-900 px-4 text-sm font-bold text-white">Review</a></div>
+      </article>
+      {% empty %}<p class="p-8 text-center text-sm font-semibold text-slate-600">No maintenance records match the current filters.</p>{% endfor %}
+    </div>
+    <div class="maintenance-table-scroll custom-scrollbar hidden xl:block" role="region" aria-label="Maintenance records" tabindex="0">
       <table class="maintenance-table text-left border-collapse">
         <colgroup>
           <col class="col-tenant" style="width: 220px">

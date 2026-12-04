@@ -1,15 +1,15 @@
 {% if messages %}
   <div class="ux-toast-stack" aria-live="polite" aria-atomic="true">
     {% for message in messages %}
-      <div class="ux-toast" data-level="{% if message.tags == 'error' %}error{% elif message.tags == 'success' %}success{% elif message.tags == 'warning' %}warning{% else %}info{% endif %}" data-autodismiss="4500">
+      <div class="ux-toast" data-level="{% if message.tags == 'error' %}error{% elif message.tags == 'success' %}success{% elif message.tags == 'warning' %}warning{% else %}info{% endif %}"{% if message.tags != 'error' and message.tags != 'warning' %} data-autodismiss="4500"{% endif %}>
         <div class="ux-toast-body">
           <div class="ux-toast-title">
             {% if message.tags == 'error' %}
-              Error
+              Please review
             {% elif message.tags == 'success' %}
               Success
             {% elif message.tags == 'warning' %}
-              Warning
+              Action needed
             {% else %}
               Notice
             {% endif %}

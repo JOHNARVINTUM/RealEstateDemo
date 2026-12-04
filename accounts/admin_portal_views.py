@@ -23,7 +23,7 @@ from rentals.notification_copy import unit_created_notification_copy
 from billing.models import MonthlyBill
 from billing.services import ensure_bills_since_move_in, set_bill_status, approve_manual_payment, reject_manual_payment, cleanup_duplicate_monthly_bills_for_lease
 from maintenance.models import MaintenanceRequest
-from payments.models import ManualPayment
+from payments.models import ManualPayment, PaymentAccount
 from water.models import WaterReading
 from accounts.admin_portal_forms import _ordinal
 
@@ -31,7 +31,7 @@ from accounts.admin_portal_forms import _ordinal
 from announcements.models import Announcement, HomepageBanner, BusinessProfile, LandingPageSection, LandingPageFeature
 from rentals.services import TenantRiskService, repair_historical_move_in_payment
 
-from .admin_portal_forms import TenantProfileForm, AnnouncementForm, HomepageBannerForm, BusinessProfileForm, LandingPageSectionForm, LandingPageFeatureForm, LeaseForm, HeroSectionForm, AboutSectionForm, ServicesSectionForm, ContactSectionForm, FooterSectionForm
+from .admin_portal_forms import TenantProfileForm, AnnouncementForm, HomepageBannerForm, BusinessProfileForm, LandingPageSectionForm, LandingPageFeatureForm, LeaseForm, HeroSectionForm, AboutSectionForm, ServicesSectionForm, ContactSectionForm, FooterSectionForm, PaymentAccountForm
 from .admin_portal_forms import TenantProfileEditForm
 from .admin_portal_forms import ComprehensiveTenantEditForm
 from .views import _get_public_business_profile, _build_landing_service_cards, _build_landing_visual_features, _default_business_profile
@@ -1053,6 +1053,64 @@ def admin_edit_landing_contact(request):
         form_class=ContactSectionForm,
         success_message="Contact section updated successfully.",
     )
+
+
+@admin_required
+def admin_information(request):
+    """Manage public contact details and tenant payment accounts in one CMS area."""
+    profile = _ensure_business_profile()
+    contact_form = ContactSectionForm(request.POST or None, instance=profile)
+
+    if request.method == "POST" and contact_form.is_valid():
+        contact_form.save(user=request.user)
+        messages.success(request, "Admin contact information updated successfully.")
+        return redirect("admin_information")
+
+    return render(request, "admin_portal/admin_information.html", {
+        "contact_form": contact_form,
+        "profile": profile,
+        "payment_accounts": PaymentAccount.objects.order_by("display_order", "id"),
+        "enabled_payment_accounts": PaymentAccount.objects.filter(is_enabled=True).order_by("display_order", "id"),
+    })
+
+
+@admin_required
+def admin_create_payment_account(request):
+    form = PaymentAccountForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Payment account added successfully.")
+        return redirect("admin_information")
+    return render(request, "admin_portal/payment_account_form.html", {
+        "form": form,
+        "title": "Add Payment Account",
+        "back_url": reverse("admin_information"),
+    })
+
+
+@admin_required
+def admin_edit_payment_account(request, account_id: int):
+    account = get_object_or_404(PaymentAccount, pk=account_id)
+    form = PaymentAccountForm(request.POST or None, request.FILES or None, instance=account)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Payment account updated successfully.")
+        return redirect("admin_information")
+    return render(request, "admin_portal/payment_account_form.html", {
+        "form": form,
+        "title": "Edit Payment Account",
+        "account": account,
+        "back_url": reverse("admin_information"),
+    })
+
+
+@admin_required
+@require_http_methods(["POST"])
+def admin_delete_payment_account(request, account_id: int):
+    account = get_object_or_404(PaymentAccount, pk=account_id)
+    account.delete()
+    messages.success(request, "Payment account removed successfully.")
+    return redirect("admin_information")
 
 
 @admin_required

@@ -1,7 +1,7 @@
 {% extends "tenant_base.html" %}
 {% load humanize %}
-{% block title %}Pay via GCash | RealEstate360+{% endblock %}
-{% block meta_description %}Send your payment via GCash easily.{% endblock %}
+{% block title %}Pay by {% if payment_method == "BANK" %}Bank Transfer{% else %}GCash{% endif %} | RealEstate360+{% endblock %}
+{% block meta_description %}Send a payment and upload your receipt for verification.{% endblock %}
 
 {% block tenant_content %}
 <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 font-sans">
@@ -18,31 +18,31 @@
 
   <!-- Page Header (Mega-Card Style) -->
   <div class="mb-10 relative rounded-[3rem] p-1 overflow-hidden shadow-2xl bg-gradient-to-br from-blue-400 via-blue-500 to-blue-600">
-    <div class="bg-white rounded-[2.9rem] overflow-hidden flex flex-col lg:flex-row">
+    <div class="bg-white rounded-[2.9rem] overflow-hidden flex flex-col xl:flex-row">
       
       <!-- Left Side -->
-      <div class="flex-1 p-8 sm:p-12 bg-blue-50/30">
+      <div class="flex-1 p-5 sm:p-12 bg-blue-50/30">
         <div class="flex flex-wrap items-center gap-3 mb-6">
           <span class="text-xs font-black uppercase tracking-widest text-blue-600">
-            GCash Payment
+            {% if payment_method == "BANK" %}Bank Transfer{% else %}GCash Payment{% endif %}
           </span>
           <span class="bg-blue-100 text-blue-800 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest border border-blue-200">Secure</span>
         </div>
 
-        <h2 class="text-5xl sm:text-6xl font-black tracking-tight text-slate-900 mb-2">
-          Pay via GCash
+        <h2 class="text-3xl sm:text-6xl font-black tracking-tight text-slate-900 mb-2">
+          Pay by {% if payment_method == "BANK" %}Bank Transfer{% else %}GCash{% endif %}
         </h2>
         <p class="text-sm font-bold text-slate-500 max-w-xl">
-          Scan the QR code or send your payment to the account details below, then verify your receipt.
+          Choose an account, send the exact amount, then upload your payment receipt for review.
         </p>
       </div>
 
       <!-- Right Side -->
-      <div class="lg:w-96 flex flex-col justify-center p-8 sm:p-12 bg-blue-50 border-t lg:border-t-0 lg:border-l border-blue-100">
+      <div class="xl:w-96 flex flex-col justify-center p-5 sm:p-12 bg-blue-50 border-t xl:border-t-0 xl:border-l border-blue-100">
         <span class="text-[10px] font-black uppercase tracking-widest text-blue-500 block mb-2">
           Amount Due
         </span>
-        <strong class="text-5xl font-black text-slate-900 tracking-tight block">
+        <strong class="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight block">
           &#8369;{{ amount_to_pay|floatformat:2|intcomma }}
         </strong>
         <p class="mt-4 text-sm font-bold leading-relaxed text-blue-800/80">
@@ -62,53 +62,78 @@
     </div>
   {% endif %}
 
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 xl:gap-12">
 
     <!-- Payment Coordinates Column -->
     <div class="lg:col-span-7 flex flex-col gap-6">
-      <div class="bg-white rounded-[2rem] p-8 sm:p-10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 h-full">
-        <h2 class="text-2xl font-black text-slate-900 mb-2">Account Details</h2>
-        <p class="text-slate-500 font-medium mb-8">Please send the exact amount to the GCash account below.</p>
-
-        <!-- Account Info Cards -->
-        <div class="grid sm:grid-cols-2 gap-4 mb-10">
-          <div class="p-6 rounded-2xl bg-blue-50/50 border border-blue-100 hover:border-blue-300 hover:bg-blue-50 transition-colors group">
-            <span class="text-xs font-black text-blue-500 uppercase tracking-widest block mb-2">Send to Number</span>
-            <span class="text-2xl font-black text-slate-900 flex items-center gap-2">
-              {{ gcash_number }}
-            </span>
+      <div class="bg-white rounded-[2rem] p-5 sm:p-10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 h-full">
+        <div class="flex items-start justify-between gap-4 mb-8">
+          <div>
+            <h2 class="text-2xl font-black text-slate-900 mb-2">Payment account</h2>
+            <p class="text-slate-500 font-medium">Use one of the accounts approved by the property team.</p>
           </div>
-
-          <div class="p-6 rounded-2xl bg-slate-50 border border-slate-100 hover:border-slate-300 hover:bg-slate-100 transition-colors">
-            <span class="text-xs font-black text-slate-400 uppercase tracking-widest block mb-2">Account Name</span>
-            <span class="text-xl font-bold text-slate-800">{{ gcash_name }}</span>
-          </div>
+          {% if payment_accounts|length > 1 %}
+            <div class="flex gap-2 shrink-0" aria-label="Account controls">
+              <button type="button" data-account-previous class="w-10 h-10 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50" aria-label="Previous payment account">&#8592;</button>
+              <button type="button" data-account-next class="w-10 h-10 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50" aria-label="Next payment account">&#8594;</button>
+            </div>
+          {% endif %}
         </div>
 
-        <!-- QR Code Section -->
-        <div class="bg-gradient-to-b from-slate-50 to-white rounded-[2rem] p-8 border border-slate-100 text-center relative overflow-hidden">
-          <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-transparent via-blue-400 to-transparent opacity-50"></div>
-          <span class="text-sm font-black text-slate-400 uppercase tracking-widest block mb-6">Or Scan to Pay</span>
-          <div class="p-4 bg-white border-2 border-dashed border-blue-200 rounded-3xl inline-block shadow-sm transition-transform hover:scale-105 duration-300">
-            <img src="/static/img/gcash_qr3.jpg" alt="GCash QR Code" class="w-48 h-48 sm:w-56 sm:h-56 object-contain rounded-xl">
-          </div>
+        {% if payment_accounts|length > 1 %}
+          <p data-account-status class="-mt-4 mb-6 text-sm font-bold text-blue-700" aria-live="polite">Account 1 of {{ payment_accounts|length }}</p>
+        {% endif %}
+
+        <div data-account-carousel aria-live="polite">
+          {% for account in payment_accounts %}
+            <article data-payment-account {% if not forloop.first %}hidden{% endif %} class="space-y-5">
+              <div class="grid sm:grid-cols-2 gap-4">
+                <div class="p-6 rounded-2xl bg-blue-50/50 border border-blue-100">
+                  <span class="text-xs font-black text-blue-500 uppercase tracking-widest block mb-2">{{ account.label }}</span>
+                  <span class="text-2xl font-black text-slate-900 break-all">{{ account.account_number }}</span>
+                </div>
+                <div class="p-6 rounded-2xl bg-slate-50 border border-slate-100">
+                  <span class="text-xs font-black text-slate-400 uppercase tracking-widest block mb-2">Account name</span>
+                  <span class="text-xl font-bold text-slate-800">{{ account.account_name }}</span>
+                  {% if account.bank_name %}<span class="block mt-2 text-sm font-semibold text-slate-500">{{ account.bank_name }}</span>{% endif %}
+                </div>
+              </div>
+              {% if account.instructions %}<p class="rounded-2xl bg-slate-50 border border-slate-100 p-5 text-sm leading-relaxed font-medium text-slate-700 whitespace-pre-line">{{ account.instructions }}</p>{% endif %}
+              {% if account.qr_code %}
+                <div class="bg-gradient-to-b from-slate-50 to-white rounded-[2rem] p-8 border border-slate-100 text-center">
+                  <span class="text-sm font-black text-slate-400 uppercase tracking-widest block mb-6">Scan to pay</span>
+                  <a href="{{ account.qr_code.url }}" target="_blank" rel="noopener" class="inline-block p-4 bg-white border-2 border-dashed border-blue-200 rounded-3xl shadow-sm" aria-label="Open QR code for {{ account.label }}">
+                    <img src="{{ account.qr_code.url }}" alt="QR code for {{ account.label }}" class="w-48 h-48 sm:w-56 sm:h-56 object-contain rounded-xl">
+                  </a>
+                </div>
+              {% endif %}
+            </article>
+          {% empty %}
+            <article class="space-y-5">
+              <div class="grid sm:grid-cols-2 gap-4">
+                <div class="p-6 rounded-2xl bg-blue-50/50 border border-blue-100"><span class="text-xs font-black text-blue-500 uppercase tracking-widest block mb-2">{% if payment_method == "BANK" %}Bank account{% else %}Send to number{% endif %}</span><span class="text-2xl font-black text-slate-900">{{ gcash_number }}</span></div>
+                <div class="p-6 rounded-2xl bg-slate-50 border border-slate-100"><span class="text-xs font-black text-slate-400 uppercase tracking-widest block mb-2">Account name</span><span class="text-xl font-bold text-slate-800">{{ gcash_name }}</span></div>
+              </div>
+              {% if payment_method != "BANK" %}<div class="bg-gradient-to-b from-slate-50 to-white rounded-[2rem] p-8 border border-slate-100 text-center"><span class="text-sm font-black text-slate-400 uppercase tracking-widest block mb-6">Scan to pay</span><img src="/static/img/gcash_qr3.jpg" alt="GCash QR Code" class="mx-auto w-48 h-48 sm:w-56 sm:h-56 object-contain rounded-xl"></div>{% endif %}
+            </article>
+          {% endfor %}
         </div>
       </div>
     </div>
 
     <!-- Verification Form Column -->
     <div class="lg:col-span-5 flex flex-col gap-6">
-      <div class="bg-white rounded-[2rem] p-8 sm:p-10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 h-full relative overflow-hidden group/form">
+      <div class="bg-white rounded-[2rem] p-5 sm:p-10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 h-full relative overflow-hidden group/form">
         <!-- Decoration -->
         <div class="absolute -right-10 -top-10 w-32 h-32 bg-slate-50 rounded-full border border-slate-100 group-hover/form:scale-110 transition-transform duration-700"></div>
 
         <div class="relative z-10">
           <div class="mb-8">
-            <h2 class="text-2xl font-black text-slate-900">Verify Payment</h2>
-            <p class="text-slate-500 font-medium mt-2">Enter the reference number from your GCash receipt to complete the transaction.</p>
+            <h2 class="text-2xl font-black text-slate-900">Submit payment proof</h2>
+            <p class="text-slate-500 font-medium mt-2">Enter the reference number and upload your receipt or screenshot for review.</p>
           </div>
 
-          <form method="post" class="space-y-6">
+          <form method="post" enctype="multipart/form-data" data-loading-form class="space-y-6">
             {% csrf_token %}
             <input type="hidden" name="bill_ids" value="{{ bill_ids }}">
             <input type="hidden" name="payment_type" value="{{ payment_type|default:'full' }}">
@@ -124,6 +149,12 @@
               </div>
             </div>
 
+            <div class="space-y-3">
+              <label for="payment_proof" class="block text-xs font-black text-slate-600 uppercase tracking-widest">Payment proof <span class="text-rose-500">*</span></label>
+              <input id="payment_proof" type="file" name="payment_proof" required accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" class="block w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700 file:mr-4 file:rounded-xl file:border-0 file:bg-blue-100 file:px-4 file:py-2 file:font-bold file:text-blue-800 hover:file:bg-blue-200">
+              <p class="text-xs font-medium text-slate-500">Upload a PDF, PNG, or JPG receipt up to 10 MB.</p>
+            </div>
+
             <div class="bg-blue-50/50 rounded-2xl p-5 border border-blue-100 mt-4">
               <p class="text-sm font-medium text-slate-600 leading-relaxed">
                 Your payment will be reviewed. The status will remain <span class="font-bold text-amber-600">Pending</span> until our admin confirms the receipt.
@@ -131,8 +162,8 @@
             </div>
 
             <button type="submit"
-                    class="mt-6 w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 px-6 rounded-2xl text-lg transition-all shadow-[0_8px_20px_rgba(37,99,235,0.25)] hover:shadow-[0_12px_25px_rgba(37,99,235,0.3)] hover:-translate-y-0.5 active:translate-y-0 active:shadow-md flex items-center justify-center">
-              Submit for Verification
+                    data-loading-button data-loading-text="Submitting..." class="mt-6 w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 px-6 rounded-2xl text-lg transition-all shadow-[0_8px_20px_rgba(37,99,235,0.25)] hover:shadow-[0_12px_25px_rgba(37,99,235,0.3)] hover:-translate-y-0.5 active:translate-y-0 active:shadow-md flex items-center justify-center">
+              <span class="button-label">Submit for review</span>
             </button>
           </form>
         </div>
@@ -141,4 +172,15 @@
 
   </div>
 </div>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const cards = Array.from(document.querySelectorAll("[data-payment-account]"));
+    if (cards.length < 2) return;
+    let index = 0;
+    const status = document.querySelector("[data-account-status]");
+    function showAccount(nextIndex) { index = (nextIndex + cards.length) % cards.length; cards.forEach((card, cardIndex) => card.hidden = cardIndex !== index); if (status) status.textContent = "Account " + (index + 1) + " of " + cards.length; }
+    document.querySelector("[data-account-previous]")?.addEventListener("click", () => showAccount(index - 1));
+    document.querySelector("[data-account-next]")?.addEventListener("click", () => showAccount(index + 1));
+  });
+</script>
 {% endblock %}

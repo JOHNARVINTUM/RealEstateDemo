@@ -8,6 +8,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import connection, models
 from django.db.models import F, Q
+from django.db.models.functions import Lower, Trim
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -100,7 +101,15 @@ class UnitForm(forms.ModelForm):
     def clean_number(self):
         number = self.cleaned_data.get('number')
         if number:
-            return number.upper().strip()
+            normalized_number = number.upper().strip()
+            duplicate = Unit.objects.annotate(
+                normalized_number=Lower(Trim('number')),
+            ).filter(normalized_number=normalized_number.lower())
+            if self.instance.pk:
+                duplicate = duplicate.exclude(pk=self.instance.pk)
+            if duplicate.exists():
+                raise forms.ValidationError('A room with this number already exists.')
+            return normalized_number
         return number
 
     def clean_monthly_rent(self):

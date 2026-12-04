@@ -416,7 +416,17 @@ main.flex-1 {
 
 .content-shell {
   max-width: 1360px;
+  width: 100%;
+  min-width: 0;
   margin: 0 auto;
+}
+
+/* Keep individual page modules inside the available canvas.  Tables retain
+   their own scroll wrappers; this only prevents grids, flex children, and
+   long content from widening the app shell. */
+.content-shell > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .hero-panel {

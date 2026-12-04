@@ -5,7 +5,7 @@
     }
     form.dataset.loadingStateApplied = "true";
 
-    var button = form.querySelector("[data-loading-button]");
+    var button = form.querySelector("[data-loading-button], button[type='submit'], input[type='submit']");
     if (!button || button.dataset.loading === "true") {
       return;
     }
@@ -34,7 +34,7 @@
     if (!(form instanceof HTMLFormElement)) {
       return;
     }
-    if (!form.matches("form[data-loading-form], form.confirm-action")) {
+    if (form.matches("form[data-loading-opt-out]")) {
       return;
     }
     applyLoadingState(form);

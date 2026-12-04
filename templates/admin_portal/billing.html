@@ -108,7 +108,7 @@
   </header>
 
   <!-- Summary Metric Overview Cards -->
-  <section aria-label="Billing summary" class="billing-summary-grid grid grid-cols-2 min-[700px]:grid-cols-4 gap-2.5 sm:gap-3">
+  <section aria-label="Billing summary" class="billing-summary-grid grid grid-cols-1 min-[390px]:grid-cols-2 min-[700px]:grid-cols-4 gap-2.5 sm:gap-3">
     
     <!-- Paid Sum Box -->
     <div class="min-w-0 bg-white border border-slate-200 rounded-xl p-3 sm:p-3.5 shadow-sm border-l-[3px] border-l-emerald-600">
@@ -251,8 +251,39 @@
       </a>
     </div>
 
+    <!-- Compact ledger: cards are intentionally used below wide desktop instead of a squeezed spreadsheet. -->
+    <div class="xl:hidden divide-y divide-slate-200">
+      {% for b in page_obj %}
+        {% with tp=b.lease.tenant.tenantprofile %}
+        <article class="p-4 space-y-4 {% if b.billing_state == 'PAID' %}bg-slate-50/60{% endif %}">
+          <div class="flex items-start justify-between gap-3">
+            <a href="{% if tp %}{% url 'admin_tenant_detail' tp.id %}{% else %}#{% endif %}" class="min-w-0 flex items-center gap-3 hover:no-underline">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-sm font-black text-slate-800">{% if tp and tp.first_name %}{{ tp.first_name|first }}{{ tp.last_name|first }}{% else %}{{ b.lease.tenant.email|first|upper }}{% endif %}</span>
+              <span class="min-w-0"><span class="block truncate font-extrabold text-slate-900">{% if tp and tp.first_name %}{{ tp.first_name }} {{ tp.last_name }}{% else %}{{ b.lease.tenant.email }}{% endif %}</span><span class="mt-0.5 block text-xs font-semibold text-slate-600">Unit Space #{{ b.lease.unit.number }} · {{ b.billing_month|date:"M Y" }}</span></span>
+            </a>
+            {% if b.billing_state == "PAID" %}<span class="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-black uppercase text-emerald-800">Paid</span>{% elif b.billing_state == "OVERDUE" %}<span class="shrink-0 rounded-full bg-rose-600 px-2.5 py-1 text-[10px] font-black uppercase text-white">Late</span>{% else %}<span class="shrink-0 rounded-full bg-orange-100 px-2.5 py-1 text-[10px] font-black uppercase text-orange-800">Due</span>{% endif %}
+          </div>
+          <dl class="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3">
+            <div><dt class="text-[10px] font-black uppercase tracking-wide text-slate-500">Due date</dt><dd class="mt-1 text-sm font-bold text-slate-800">{{ b.due_date|date:"M j, Y"|default:"-" }}</dd></div>
+            <div class="text-right"><dt class="text-[10px] font-black uppercase tracking-wide text-slate-500">Still owed</dt><dd class="mt-1 text-base font-black {% if b.total_balance > 0 or b.status != 'PAID' %}text-rose-700{% else %}text-slate-500{% endif %}">{% if b.total_balance > 0 %}&#8369;{{ b.total_balance|floatformat:0|intcomma }}{% elif b.status != "PAID" %}&#8369;{{ b.total_due|floatformat:0|intcomma }}{% else %}&#8212;{% endif %}</dd></div>
+          </dl>
+          <div class="flex flex-wrap gap-2">
+            {% if active_tab == "active" and b.status != "PAID" %}
+              <form method="post" action="{% url 'admin_mark_bill_paid' b.id %}" class="confirm-action flex-1 min-w-[8rem]" data-confirm="Mark bill #{{ b.id }} as PAID?">{% csrf_token %}<button type="submit" class="min-h-[44px] w-full rounded-xl bg-slate-900 px-3 text-sm font-bold text-white">Settle bill</button></form>
+              <form method="post" action="{% url 'admin_send_bill_warning' b.id %}" class="confirm-action flex-1 min-w-[8rem]" data-confirm="Send billing warning email to {{ b.lease.tenant.email }}?">{% csrf_token %}<button type="submit" class="min-h-[44px] w-full rounded-xl border border-amber-200 bg-amber-50 px-3 text-sm font-bold text-amber-800">Send warning</button></form>
+            {% elif active_tab == "active" %}
+              <form method="post" action="{% url 'admin_mark_bill_unpaid' b.id %}" class="confirm-action w-full" data-confirm="Reset bill #{{ b.id }} to UNPAID?">{% csrf_token %}<button type="submit" class="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-800">Reset status</button></form>
+            {% endif %}
+          </div>
+        </article>
+        {% endwith %}
+      {% empty %}
+        <p class="p-8 text-center text-sm font-semibold text-slate-600">No target billing records matched the current filters.</p>
+      {% endfor %}
+    </div>
+
     <!-- Master Ledger Data Table -->
-    <div class="billing-table-scroll custom-scrollbar" role="region" aria-label="Billing records" tabindex="0">
+    <div class="billing-table-scroll custom-scrollbar hidden xl:block" role="region" aria-label="Billing records" tabindex="0">
       <table class="billing-table text-left border-collapse">
         <colgroup>
           <col class="billing-tenant-column" style="width: 225px">

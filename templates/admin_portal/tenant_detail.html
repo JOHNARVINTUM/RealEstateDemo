@@ -60,11 +60,54 @@
   .contract-table tbody tr:last-child {
     border-bottom: 0;
   }
+
+  @media (max-width: 1279px) {
+    .contract-table {
+      min-width: 720px;
+    }
+
+    .contract-table-card:has(.contract-events-table),
+    .contract-table-card:has(.ledger-bills-table) {
+      overflow-x: hidden;
+    }
+
+    .contract-events-table,
+    .ledger-bills-table {
+      min-width: 100%;
+      table-layout: fixed;
+    }
+
+    .contract-events-table th,
+    .contract-events-table td,
+    .ledger-bills-table th,
+    .ledger-bills-table td {
+      padding: 0.75rem 0.6rem;
+      font-size: 0.75rem;
+    }
+
+    .contract-events-table th:nth-child(2), .contract-events-table td:nth-child(2),
+    .contract-events-table th:nth-child(3), .contract-events-table td:nth-child(3),
+    .contract-events-table th:nth-child(4), .contract-events-table td:nth-child(4),
+    .contract-events-table th:nth-child(5), .contract-events-table td:nth-child(5),
+    .ledger-bills-table th:nth-child(2), .ledger-bills-table td:nth-child(2),
+    .ledger-bills-table th:nth-child(3), .ledger-bills-table td:nth-child(3),
+    .ledger-bills-table th:nth-child(4), .ledger-bills-table td:nth-child(4),
+    .ledger-bills-table th:nth-child(5), .ledger-bills-table td:nth-child(5),
+    .ledger-bills-table th:nth-child(7), .ledger-bills-table td:nth-child(7) {
+      display: none;
+    }
+  }
+
+  @media (max-width: 389px) {
+    .contract-table-stack { padding: 0.75rem; }
+    .contract-events-table th, .contract-events-table td,
+    .ledger-bills-table th, .ledger-bills-table td { padding: 0.65rem 0.45rem; font-size: 0.6875rem; }
+  }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="tenant-detail-wrapper max-w-7xl mx-auto font-sans text-slate-900 space-y-6 pb-12">
+<div class="tenant-detail-wrapper max-w-7xl mx-auto font-sans text-slate-900 space-y-5 sm:space-y-6 pb-12 min-w-0">
   
   <!-- Navigation: Simple Back Button -->
   <nav class="flex items-center">
@@ -77,8 +120,8 @@
   </nav>
 
   <!-- Profile Identity Administrative Ledger Card -->
-  <header class="bg-white/80 backdrop-blur-xl border border-white/40 rounded-[2rem] p-6 lg:p-8 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden transition-all duration-500 hover:shadow-md">
-    <div class="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left w-full md:w-auto z-10">
+  <header class="bg-white/80 backdrop-blur-xl border border-white/40 rounded-[2rem] p-4 sm:p-6 lg:p-8 shadow-sm flex flex-col xl:flex-row items-center justify-between gap-5 sm:gap-6 relative overflow-hidden transition-all duration-500 hover:shadow-md">
+    <div class="flex flex-col sm:flex-row items-center gap-4 sm:gap-6 text-center sm:text-left w-full xl:w-auto z-10 min-w-0">
       <!-- Minimalist Robust Avatar -->
       <div class="shrink-0 w-24 h-24 rounded-3xl bg-gradient-to-br from-slate-100 to-slate-200 border border-white shadow-inner flex items-center justify-center text-slate-700 text-3xl font-black">
         {{ tenant.first_name|first }}{{ tenant.last_name|first }}
@@ -87,7 +130,7 @@
       <!-- Metadata Information -->
       <div class="space-y-2">
         <div class="flex flex-wrap items-center justify-center sm:justify-start gap-3">
-          <h1 class="text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900">{{ tenant.first_name }} {{ tenant.last_name }}</h1>
+          <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900 break-words">{{ tenant.first_name }} {{ tenant.last_name }}</h1>
           {% if tenant.user.is_active %}
             <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200/60 rounded-full text-xs font-black uppercase tracking-wider shadow-sm">
               Active
@@ -114,25 +157,25 @@
     </div>
 
     <!-- Administrative Action Panel -->
-    <div class="flex items-center gap-3 shrink-0 w-full md:w-auto justify-center z-10">
-      <a href="{% url 'admin_lease_extension_requests' %}" class="px-5 py-2.5 bg-blue-50 hover:bg-blue-100 border border-blue-100 rounded-full text-xs font-extrabold text-blue-800 transition-all shadow-sm flex items-center gap-2">
+    <div class="grid grid-cols-1 min-[390px]:grid-cols-3 gap-2 sm:gap-3 shrink-0 w-full xl:w-auto z-10">
+      <a href="{% url 'admin_lease_extension_requests' %}" class="w-full justify-center px-4 py-2.5 bg-blue-50 hover:bg-blue-100 border border-blue-100 rounded-full text-xs font-extrabold text-blue-800 transition-all shadow-sm flex items-center gap-2">
         <span>Lease Extensions</span>
       </a>
-      <a href="{% url 'admin_edit_tenant' tenant.id %}" class="px-5 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-full text-xs font-extrabold text-slate-800 transition-all shadow-sm hover:shadow-md flex items-center gap-2">
+      <a href="{% url 'admin_edit_tenant' tenant.id %}" class="w-full justify-center px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-full text-xs font-extrabold text-slate-800 transition-all shadow-sm hover:shadow-md flex items-center gap-2">
         <span>Edit Profile</span>
       </a>
 
-      <a href="{% url 'admin_delete_tenant' tenant.id %}" class="px-5 py-2.5 bg-rose-50 hover:bg-rose-600 border border-rose-100 hover:border-rose-600 rounded-full text-xs font-extrabold text-rose-700 hover:text-white transition-all shadow-sm hover:shadow-md hover:-translate-y-0.5 flex items-center gap-2">
+      <a href="{% url 'admin_delete_tenant' tenant.id %}" class="w-full justify-center px-4 py-2.5 bg-rose-50 hover:bg-rose-600 border border-rose-100 hover:border-rose-600 rounded-full text-xs font-extrabold text-rose-700 hover:text-white transition-all shadow-sm hover:shadow-md hover:-translate-y-0.5 flex items-center gap-2">
         <span>{% if tenant.has_records %}Deactivate{% else %}Delete{% endif %}</span>
       </a>
     </div>
   </header>
 
   <!-- Bento Grid Container -->
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6">
 
     <!-- Left Column: Stats & Leases -->
-    <div class="lg:col-span-4 space-y-6">
+    <div class="xl:col-span-4 space-y-5 sm:space-y-6">
       <!-- 2x2 Stats Bento -->
       <section class="grid grid-cols-2 gap-4">
         
@@ -242,7 +285,7 @@
     </div>
 
     <!-- Right Column: Trust Score & Payments -->
-    <div class="lg:col-span-8 space-y-6">
+    <div class="xl:col-span-8 space-y-5 sm:space-y-6 min-w-0">
       
       <!-- Premium Trust Score & Reliability Module -->
       <!-- Made the glass effect dark -->
@@ -258,10 +301,10 @@
         <div class="p-6">
           {% with r=tenant.user.tenantriskclassification %}
           {% if r %}
-            <div class="flex flex-col md:flex-row gap-8 items-stretch">
+            <div class="flex flex-col xl:flex-row gap-6 sm:gap-8 items-stretch">
               
               <!-- Left Score Meter -->
-              <div class="md:w-[40%] flex flex-col items-center justify-center p-8 rounded-[2rem] bg-slate-800/50 border border-slate-700 relative overflow-hidden shadow-inner group">
+              <div class="xl:w-[40%] flex flex-col items-center justify-center p-6 sm:p-8 rounded-[2rem] bg-slate-800/50 border border-slate-700 relative overflow-hidden shadow-inner group">
                 
                 <span class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-6 relative z-10">Overall Reliability</span>
                 
@@ -413,7 +456,7 @@
             <div class="w-full max-w-full">
               <p class="mb-3 text-[10px] font-black uppercase tracking-widest text-slate-400">Confirmed contract events</p>
               <div class="contract-table-card">
-                <table class="contract-table">
+                <table class="contract-table contract-events-table">
                 <thead>
                   <tr class="bg-slate-50/30 border-b border-slate-100">
                     <th class="text-left px-5 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Event</th>
@@ -475,7 +518,7 @@
             </div>
             {% endif %}
             <div class="contract-table-card">
-              <table class="contract-table" id="paymentHistoryTable">
+              <table class="contract-table ledger-bills-table" id="paymentHistoryTable">
               <thead>
                 <tr class="bg-slate-50/30 border-b border-slate-100">
                   <th class="text-left px-5 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Month</th>
@@ -586,7 +629,7 @@
     </div>
 
     <!-- Bottom Row: Document Vault (Full Width) -->
-    <div class="lg:col-span-12">
+    <div class="xl:col-span-12">
       <section class="bg-white/80 backdrop-blur-md border border-white/40 rounded-[2rem] shadow-sm overflow-hidden transition-all duration-500 hover:shadow-lg">
         <div class="p-5 border-b border-slate-100/50 flex justify-between items-center">
           <h2 class="text-base font-extrabold text-slate-900 tracking-tight">Documents</h2>

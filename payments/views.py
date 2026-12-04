@@ -17,7 +17,7 @@ from accounts.decorators import tenant_required
 from accounts.admin_portal_views import admin_required
 from billing.models import MonthlyBill
 from billing.services import parse_bill_ids, resolve_tenant_payment_selection
-from .models import ManualPayment
+from .models import ManualPayment, PaymentAccount, validate_payment_proof_upload
 from .paymongo import retrieve_checkout_session
 logger = logging.getLogger(__name__)
 
@@ -131,6 +131,22 @@ def _manual_gcash_submission(request):
     return request.method == "POST" and "reference_code" in request.POST
 
 
+def _manual_transfer_context(payment_method, **overrides):
+    """Keep transfer pages in the selected payment-method context on errors."""
+    context = {
+        "gcash_number": getattr(settings, "GCASH_NUMBER", "09XX-XXX-XXXX"),
+        "gcash_name": getattr(settings, "GCASH_NAME", "STA. MARIA REALTY"),
+        "payment_accounts": PaymentAccount.objects.filter(
+            method=payment_method,
+            is_enabled=True,
+        ).order_by("display_order", "id"),
+        "payment_method": payment_method,
+        "back_url": reverse("tenant_pay_advance"),
+    }
+    context.update(overrides)
+    return context
+
+
 def _f2f_schedule_submission(request):
     return request.method == "POST" and any(
         key in request.POST
@@ -138,9 +154,7 @@ def _f2f_schedule_submission(request):
     )
 
 
-@tenant_required
-@require_http_methods(["GET", "POST"])
-def manual_gcash_payment(request):
+def _manual_transfer_payment(request, *, payment_method):
     if _manual_gcash_submission(request):
         # 1. Catch ALL the data submitted by the form (including the hidden fields)
         reference_code = (request.POST.get("reference_code") or "").strip()
@@ -150,26 +164,44 @@ def manual_gcash_payment(request):
             request.user, bill_ids, payment_type
         )
         if selection_error:
-            return render(request, "payments/manual_gcash.html", {
-                "error": selection_error,
-                "gcash_number": getattr(settings, "GCASH_NUMBER", "09XX-XXX-XXXX"),
-                "gcash_name": getattr(settings, "GCASH_NAME", "STA. MARIA REALTY"),
-                "amount_to_pay": Decimal("0.00"),
-                "bill_ids": bill_ids,
-                "payment_type": payment_type,
-            })
+            return render(request, "payments/manual_gcash.html", _manual_transfer_context(
+                payment_method,
+                error=selection_error,
+                amount_to_pay=Decimal("0.00"),
+                bill_ids=bill_ids,
+                payment_type=payment_type,
+            ))
         bill_ids, payment_type, amount_to_pay = resolved_selection
 
         # 2. Handle missing reference code
         if not reference_code:
-            return render(request, "payments/manual_gcash.html", {
-                "error": "GCash reference number is required.",
-                "gcash_number": getattr(settings, "GCASH_NUMBER", "09XX-XXX-XXXX"),
-                "gcash_name": getattr(settings, "GCASH_NAME", "STA. MARIA REALTY"),
-                "amount_to_pay": amount_to_pay,
-                "bill_ids": bill_ids,
-                "payment_type": payment_type,
-            })
+            return render(request, "payments/manual_gcash.html", _manual_transfer_context(
+                payment_method,
+                error=f"{payment_method.title()} reference number is required.",
+                amount_to_pay=amount_to_pay,
+                bill_ids=bill_ids,
+                payment_type=payment_type,
+            ))
+
+        payment_proof = request.FILES.get('payment_proof')
+        if not payment_proof:
+            return render(request, "payments/manual_gcash.html", _manual_transfer_context(
+                payment_method,
+                error="Upload a payment receipt or screenshot before submitting.",
+                amount_to_pay=amount_to_pay,
+                bill_ids=bill_ids,
+                payment_type=payment_type,
+            ))
+        try:
+            validate_payment_proof_upload(payment_proof)
+        except ValidationError as exc:
+            return render(request, "payments/manual_gcash.html", _manual_transfer_context(
+                payment_method,
+                error='; '.join(exc.messages),
+                amount_to_pay=amount_to_pay,
+                bill_ids=bill_ids,
+                payment_type=payment_type,
+            ))
 
         # Persist only server-derived bill IDs, payment type, and amount.
 
@@ -177,7 +209,7 @@ def manual_gcash_payment(request):
         if get_recent_pending_manual_payment(
             user=request.user,
             bill_ids=bill_ids,
-            payment_methods=["GCASH"],
+            payment_methods=[payment_method],
         ):
             messages.info(request, "You already have a pending payment for these bills. Please wait for admin verification.")
             return redirect("tenant_dashboard")
@@ -188,6 +220,8 @@ def manual_gcash_payment(request):
             bill_ids=bill_ids,  # This stops the NOT NULL IntegrityError
             payment_type=payment_type,
             amount=amount_to_pay,
+            payment_method=payment_method,
+            payment_proof=payment_proof,
         )
         
         # Create real-time notification for admin about new payment
@@ -199,7 +233,7 @@ def manual_gcash_payment(request):
             notification_title, notification_message = payment_submitted_notification_copy(
                 tenant_name=_notification_tenant_name(request.user),
                 amount=amount_to_pay,
-                method="GCash",
+                method="GCash" if payment_method == "GCASH" else "bank transfer",
                 reference=reference_code,
             )
             notification = Notification.create_notification(
@@ -222,11 +256,22 @@ def manual_gcash_payment(request):
         messages.error(request, selection_error)
         return redirect("tenant_pay_advance")
 
-    return render(request, "payments/manual_gcash.html", {
-        "gcash_number": getattr(settings, "GCASH_NUMBER", "09XX-XXX-XXXX"),
-        "gcash_name": getattr(settings, "GCASH_NAME", "STA. MARIA REALTY"),
+    return render(request, "payments/manual_gcash.html", _manual_transfer_context(
+        payment_method,
         **handoff_context,
-    })
+    ))
+
+
+@tenant_required
+@require_http_methods(["GET", "POST"])
+def manual_gcash_payment(request):
+    return _manual_transfer_payment(request, payment_method=PaymentAccount.METHOD_GCASH)
+
+
+@tenant_required
+@require_http_methods(["GET", "POST"])
+def manual_bank_transfer_payment(request):
+    return _manual_transfer_payment(request, payment_method=PaymentAccount.METHOD_BANK)
 
 
 @tenant_required

@@ -156,7 +156,7 @@
           </div>
           
           <!-- Mark as Read Button -->
-          <div class="md:shrink-0 flex items-end md:items-center mt-3 md:mt-0 pt-3 md:pt-0 border-t md:border-t-0 border-slate-200">
+          <div class="md:shrink-0 flex items-end md:items-start mt-3 md:mt-0 pt-3 md:pt-0 border-t md:border-t-0 border-slate-200">
             {% if not notification.is_read %}
               <form method="post" action="{% url 'mark_notification_read' notification.id %}" data-loading-form class="w-full">
                 {% csrf_token %}

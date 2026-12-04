@@ -309,6 +309,15 @@
               <span class="button-label">Pay via GCash</span>
             </button>
           </form>
+
+          <form method="post" action="{% url 'manual_bank_transfer_payment' %}" data-loading-form>
+            {% csrf_token %}
+            <input type="hidden" name="bill_ids" value="{% for row in preview_rows %}{{ row.bill_id }}{% if not forloop.last %},{% endif %}{% endfor %}">
+            <input type="hidden" name="payment_type" value="{{ payment_type|default:'full' }}">
+            <button type="submit" data-loading-button data-loading-text="Redirecting..." {% if no_advance_available %}disabled{% endif %} class="w-full bg-violet-600 hover:bg-violet-500 text-white py-4 rounded-xl font-black text-lg transition-all active:scale-95 shadow-lg shadow-violet-900/50 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400 disabled:shadow-none">
+              <span class="button-label">Pay by Bank Transfer</span>
+            </button>
+          </form>
           
           <form method="post" action="{% url 'paymongo_checkout' %}" data-loading-form>
             {% csrf_token %}

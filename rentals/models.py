@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.functions import Lower, Trim
 from django.utils import timezone
 from PIL import Image, UnidentifiedImageError
 import os
@@ -48,9 +49,19 @@ class Unit(models.Model):
 
     class Meta:
         ordering = ['floor_level', 'number']
+        constraints = [
+            models.UniqueConstraint(
+                Lower(Trim('number')),
+                name='unique_normalized_unit_number',
+            ),
+        ]
 
     def __str__(self):
         return f"Unit {self.number} ({self.get_unit_type_display()})"
+
+    def save(self, *args, **kwargs):
+        self.number = (self.number or '').strip().upper()
+        super().save(*args, **kwargs)
 
     @property
     def is_occupied(self):
@@ -705,9 +716,19 @@ class Room(models.Model):
         ordering = ['name']
         verbose_name = "Room"
         verbose_name_plural = "Rooms"
+        constraints = [
+            models.UniqueConstraint(
+                Lower(Trim('name')),
+                name='unique_normalized_room_name',
+            ),
+        ]
     
     def __str__(self):
         return f"{self.name} - {self.get_status_display()}"
+
+    def save(self, *args, **kwargs):
+        self.name = (self.name or '').strip().upper()
+        super().save(*args, **kwargs)
     
     def get_image_url(self):
         """Return room image URL or placeholder"""

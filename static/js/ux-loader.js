@@ -109,7 +109,7 @@
     if (!(form instanceof HTMLFormElement)) {
       return;
     }
-    if (form.matches("form[data-loading-form]")) {
+    if (!form.matches("form[data-loading-opt-out]")) {
       showLoader();
     }
   }, true);

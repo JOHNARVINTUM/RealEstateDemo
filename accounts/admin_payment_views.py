@@ -363,12 +363,8 @@ def admin_payments(request):
     payments = _admin_payment_queryset()
     if status in ("PENDING", "APPROVED", "REJECTED"):
         payments = payments.filter(status=status)
-    if method == "GCASH":
-        payments = payments.filter(payment_method="GCASH")
-    elif method == "CASH":
-        payments = payments.filter(payment_method="CASH")
-    elif method == "PAYMONGO":
-        payments = payments.filter(payment_method="PAYMONGO")
+    if method in {"GCASH", "BANK", "CASH", "PAYMONGO"}:
+        payments = payments.filter(payment_method=method)
 
     if q:
         payments = payments.filter(

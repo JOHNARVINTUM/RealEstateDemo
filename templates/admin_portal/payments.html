@@ -3,7 +3,7 @@
 {% block title %}Payments Queue | Real Estate Administration{% endblock %}
 
 {% block content %}
-<div class="payments-queue-wrapper max-w-7xl mx-auto font-sans text-slate-900 space-y-6 pb-12 px-2 sm:px-4 lg:px-6 py-4 sm:py-6 overflow-x-hidden w-full max-w-full">
+<div class="payments-queue-wrapper max-w-7xl mx-auto font-sans text-slate-900 space-y-6 pb-12 px-2 sm:px-4 xl:px-6 py-4 sm:py-6 overflow-x-hidden w-full max-w-full">
   
   <!-- Studio Top Title Block -->
   <header class="bg-white border border-slate-200 rounded-xl p-6 shadow-xs">
@@ -33,7 +33,7 @@
   </nav>
 
   <!-- Summary Metric Overview Cards (Consistent Iconless Layout) -->
-  <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+  <section class="grid grid-cols-1 min-[390px]:grid-cols-2 xl:grid-cols-4 gap-4">
     
     <!-- Total Entries -->
     <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs border-l-4 border-l-blue-600 flex flex-col justify-between hover:shadow-md hover:-translate-y-1 transition-all duration-300">
@@ -82,10 +82,10 @@
   </section>
 
   <!-- Control & Filter Workspace Strip -->
-  <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
+  <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-col xl:flex-row items-center justify-between gap-4">
     
     <!-- Left Filter Form Search Input -->
-    <div class="w-full md:w-80">
+    <div class="w-full xl:w-80">
       <form method="get" class="relative">
         <input type="text" name="q" value="{{ q }}" placeholder="Filter email, identifier reference..." 
                class="w-full pl-8 pr-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-900 focus:ring-2 focus:ring-slate-500 transition-all outline-none">
@@ -100,13 +100,14 @@
     </div>
 
     <!-- Right Categorical Select Options -->
-    <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
-      <form method="get" class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
+    <div class="flex flex-wrap items-center gap-2 w-full xl:w-auto justify-end">
+      <form method="get" class="flex flex-wrap items-center gap-2 w-full xl:w-auto justify-end">
         <input type="hidden" name="q" value="{{ q }}">
         
         <select name="method" onchange="this.form.submit()" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-slate-500 transition-all outline-none cursor-pointer min-w-[130px]">
           <option value="">All Pay Methods</option>
           <option value="GCASH" {% if method == "GCASH" %}selected{% endif %}>GCash QR</option>
+          <option value="BANK" {% if method == "BANK" %}selected{% endif %}>Bank Transfer</option>
           <option value="CASH" {% if method == "CASH" %}selected{% endif %}>F2F Cash</option>
           <option value="PAYMONGO" {% if method == "PAYMONGO" %}selected{% endif %}>PayMongo</option>
         </select>
@@ -190,6 +191,8 @@
                 <span class="inline-block px-2.5 py-1 rounded bg-blue-50 border border-blue-200 text-blue-800 text-[10px] font-extrabold uppercase select-none">
                   GCash
                 </span>
+              {% elif p.payment_method == "BANK" %}
+                <span class="inline-block px-2.5 py-1 rounded bg-violet-50 border border-violet-200 text-violet-800 text-[10px] font-extrabold uppercase select-none">Bank</span>
               {% elif p.payment_method == "PAYMONGO" %}
                 <span class="inline-block px-2.5 py-1 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-extrabold uppercase select-none">
                   PayMongo{% if p.paid_via %} · {{ p.paid_via|title }}{% endif %}
@@ -217,9 +220,9 @@
 
             <!-- Identifier / Schedule Mapping Column -->
             <td class="px-5 py-4">
-              {% if p.payment_method == "GCASH" %}
+              {% if p.payment_method == "GCASH" or p.payment_method == "BANK" %}
                 <strong class="text-xs font-mono font-bold text-slate-800 block">{{ p.reference_code }}</strong>
-                <span class="text-[10px] text-slate-500 block">GCash Reference</span>
+                <span class="text-[10px] text-slate-500 block">{% if p.payment_method == "BANK" %}Bank Transfer Reference{% else %}GCash Reference{% endif %}</span>
               {% elif p.payment_method == "PAYMONGO" %}
                 <strong class="text-xs font-mono font-bold text-slate-800 block">{{ p.reference_code }}</strong>
                 <span class="text-[10px] text-slate-500 block">PayMongo Checkout</span>
@@ -284,8 +287,8 @@
                   <!-- Conditional Route Appraisals -->
                   {% if p.payment_method == "PAYMONGO" %}
                     <span class="px-2.5 py-1.5 bg-emerald-50 border border-emerald-200 rounded text-emerald-800 text-[10px] font-bold">Auto-Approved</span>
-                  {% elif p.payment_method == "GCASH" %}
-                    <form method="post" action="{% url 'admin_approve_payment' p.id %}" class="confirm-action inline-block" data-confirm="Approve ₱{{ p.amount|floatformat:2|intcomma }} GCash payment from {{ p.user.email }}?&#10;&#10;Reference: {{ p.reference_code }}&#10;Type: {{ p.payment_type }}&#10;Bills: {{ p.bill_ids }}">
+                  {% elif p.payment_method == "GCASH" or p.payment_method == "BANK" %}
+                    <form method="post" action="{% url 'admin_approve_payment' p.id %}" class="confirm-action inline-block" data-confirm="Approve ₱{{ p.amount|floatformat:2|intcomma }} {% if p.payment_method == 'BANK' %}bank transfer{% else %}GCash payment{% endif %} from {{ p.user.email }}?&#10;&#10;Reference: {{ p.reference_code }}&#10;Type: {{ p.payment_type }}&#10;Bills: {{ p.bill_ids }}">
                       {% csrf_token %}
                       <button type="submit" data-loading-button data-loading-text="Approving..." class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200 rounded text-emerald-800 text-xs font-bold transition-colors" title="Authorize Transfer">
                         <span class="button-label">Approve</span>

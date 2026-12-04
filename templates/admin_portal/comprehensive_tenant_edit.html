@@ -160,10 +160,10 @@
 
           <div class="space-y-6">
             <!-- Master Lease Instrument Update -->
-            <div class="p-4 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-3">
+            <div class="p-5 rounded-2xl border border-slate-200 bg-white shadow-2xs space-y-4">
               <span class="text-sm font-extrabold text-slate-800 block uppercase tracking-wider">Lease Agreement</span>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                <div class="min-w-0">
                   <label for="contract_file" class="block text-sm font-bold text-slate-600 mb-2 uppercase tracking-wider">Upload New File</label>
                   <p id="contract_file_help" class="text-xs text-slate-500 mb-2">Accepted formats: PDF, DOC, DOCX, PNG, JPG, JPEG. Maximum size: 10 MB.</p>
                   <input type="file" id="contract_file" name="contract_file" data-tenant-document-upload data-feedback-id="contract_file_error" aria-describedby="contract_file_help contract_file_error" {% if form.contract_file.errors %}aria-invalid="true"{% endif %} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg"
@@ -178,10 +178,10 @@
                   <div class="text-sm text-slate-500 mt-2 font-medium" id="contract_status_area">
                     Status:
                     {% if contract_attachments %}
-                      <div class="flex flex-wrap gap-3 mt-3">
+                      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3">
                         {% for att in contract_attachments %}
-                          <a href="{% url 'admin_view_attachment' att.id %}" target="_blank" rel="noopener" class="inline-block" title="Uploaded: {{ att.uploaded_at|date:'M d, Y' }}">
-                            <img src="{% url 'admin_view_attachment' att.id %}" alt="Lease Agreement Preview" class="w-32 h-32 object-cover rounded-lg border border-slate-300 shadow-sm hover:opacity-80 transition-opacity">
+                          <a href="{% url 'admin_view_attachment' att.id %}" target="_blank" rel="noopener" class="group flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-center text-xs font-bold text-slate-600 hover:border-blue-400 hover:bg-blue-50" title="Open {{ att.filename }}">
+                            {% if att.is_image %}<img src="{% url 'admin_view_attachment' att.id %}" alt="Lease agreement: {{ att.filename }}" class="h-full w-full object-cover group-hover:opacity-80">{% else %}<span class="px-3 break-all">{{ att.file_extension|upper|default:"FILE" }}<span class="mt-2 block text-[10px] font-medium text-slate-400">Open preview</span></span>{% endif %}
                           </a>
                         {% endfor %}
                       </div>
@@ -190,7 +190,7 @@
                     {% endif %}
                   </div>
                 </div>
-                <div>
+                <div class="min-w-0">
                   <label class="block text-sm font-bold text-slate-600 mb-2 uppercase tracking-wider">Description</label>
                   <textarea name="contract_description" rows="2" 
                             class="w-full px-4 py-3 bg-white border border-slate-300 rounded-md text-base font-medium text-slate-900 outline-none resize-none placeholder:text-slate-400" 
@@ -200,10 +200,10 @@
             </div>
 
             <!-- Identity Instrument Update -->
-            <div class="p-4 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-3">
+            <div class="p-5 rounded-2xl border border-slate-200 bg-white shadow-2xs space-y-4">
               <span class="text-sm font-extrabold text-slate-800 block uppercase tracking-wider">Valid ID</span>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                <div class="min-w-0">
                   <label for="valid_id_file" class="block text-sm font-bold text-slate-600 mb-2 uppercase tracking-wider">Upload New File</label>
                   <p id="valid_id_file_help" class="text-xs text-slate-500 mb-2">Accepted formats: PDF, DOC, DOCX, PNG, JPG, JPEG. Maximum size: 10 MB.</p>
                   <input type="file" id="valid_id_file" name="valid_id_file" data-tenant-document-upload data-feedback-id="valid_id_file_error" aria-describedby="valid_id_file_help valid_id_file_error" {% if form.valid_id_file.errors %}aria-invalid="true"{% endif %} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg"
@@ -218,10 +218,10 @@
                   <div class="text-sm text-slate-500 mt-2 font-medium" id="valid_id_status_area">
                     Status:
                     {% if valid_id_attachments %}
-                      <div class="flex flex-wrap gap-3 mt-3">
+                      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3">
                         {% for att in valid_id_attachments %}
-                          <a href="{% url 'admin_view_attachment' att.id %}" target="_blank" rel="noopener" class="inline-block" title="Uploaded: {{ att.uploaded_at|date:'M d, Y' }}">
-                            <img src="{% url 'admin_view_attachment' att.id %}" alt="Valid ID Preview" class="w-32 h-32 object-cover rounded-lg border border-slate-300 shadow-sm hover:opacity-80 transition-opacity">
+                          <a href="{% url 'admin_view_attachment' att.id %}" target="_blank" rel="noopener" class="group flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-center text-xs font-bold text-slate-600 hover:border-blue-400 hover:bg-blue-50" title="Open {{ att.filename }}">
+                            {% if att.is_image %}<img src="{% url 'admin_view_attachment' att.id %}" alt="Valid ID: {{ att.filename }}" class="h-full w-full object-cover group-hover:opacity-80">{% else %}<span class="px-3 break-all">{{ att.file_extension|upper|default:"FILE" }}<span class="mt-2 block text-[10px] font-medium text-slate-400">Open preview</span></span>{% endif %}
                           </a>
                         {% endfor %}
                       </div>
@@ -230,7 +230,7 @@
                     {% endif %}
                   </div>
                 </div>
-                <div>
+                <div class="min-w-0">
                   <label class="block text-sm font-bold text-slate-600 mb-2 uppercase tracking-wider">Description</label>
                   <textarea name="valid_id_description" rows="2" 
                             class="w-full px-4 py-3 bg-white border border-slate-300 rounded-md text-base font-medium text-slate-900 outline-none resize-none placeholder:text-slate-400" 

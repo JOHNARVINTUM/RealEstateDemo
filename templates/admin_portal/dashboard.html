@@ -15,14 +15,14 @@
 <div class="dashboard-wrapper max-w-7xl mx-auto font-sans text-slate-900 space-y-8 pb-12 overflow-x-hidden w-full max-w-full">
   
   <!-- Top Title & Navigation Header -->
-  <header class="bg-white border border-slate-200 rounded-xl p-6 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-    <div>
+  <header class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
+    <div class="min-w-0">
       <div class="flex items-center gap-2 mb-1">
         <span class="inline-block w-3 h-3 rounded-full bg-emerald-600"></span>
         <span class="text-sm font-semibold text-slate-700">{% if is_staff_portal %}Staff Overview{% else %}System Overview{% endif %}</span>
       </div>
-      <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 mt-1">Dashboard</h1>
-      <p class="text-base text-slate-700 mt-1 leading-relaxed">{% if is_staff_portal %}A focused view of maintenance work and staff notifications.{% else %}A quick look at your properties, tenants, and bills.{% endif %}</p>
+      <h1 class="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 mt-1">Dashboard</h1>
+      <p class="text-sm sm:text-base text-slate-700 mt-1 leading-relaxed">{% if is_staff_portal %}A focused view of maintenance work and staff notifications.{% else %}A quick look at your properties, tenants, and bills.{% endif %}</p>
     </div>
     
     <div class="flex items-center gap-3 w-full md:w-auto">
@@ -121,7 +121,7 @@
   </div>
   {% else %}
   <!-- Key Metrics Counters (Highly Readable & High Contrast) -->
-  <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+  <section class="grid grid-cols-1 min-[390px]:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
     
     <a href="{% url 'admin_tenants' %}" aria-label="View tenants" class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs border-l-4 border-l-blue-600 flex flex-col justify-between hover:shadow-md hover:-translate-y-1 hover:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all duration-300">
       <div>
@@ -173,10 +173,10 @@
   </section>
 
   <!-- Main Grid Workspace -->
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+  <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 sm:gap-8">
     
     <!-- Left Workspace Column (2 span) -->
-    <div class="lg:col-span-2 space-y-8">
+    <div class="xl:col-span-2 space-y-6 sm:space-y-8">
 
       <!-- Shared filter for all trend charts -->
       <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
@@ -204,10 +204,10 @@
         <div id="report-income" class="report-section bg-white border border-slate-200 rounded-xl p-6 shadow-xs">
           <div class="mb-4 pb-3 border-b border-slate-100">
             <h3 class="text-lg font-bold text-slate-900">Income Over Time</h3>
-            <p class="text-sm text-slate-700 mt-0.5">This shows how much money was collected compared to what was expected. The table below lists the exact numbers.</p>
+          <p class="text-sm text-slate-700 mt-0.5">Compare collected income with the expected rent. Tap a chart point for an exact value.</p>
           </div>
-          <div id="rentTableContainer" class="mb-6 overflow-x-auto max-h-[250px] overflow-y-auto"></div>
-          <div class="h-[300px] w-full">
+          <div id="rentTableContainer" class="hidden md:block mb-6 overflow-x-auto max-h-[250px] overflow-y-auto"></div>
+          <div class="h-[240px] sm:h-[300px] w-full">
             <canvas id="rentChart"></canvas>
           </div>
         </div>
@@ -221,8 +221,8 @@
             </div>
             <span class="text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded">m3</span>
           </div>
-          <div id="waterTableContainer" class="mb-6 overflow-x-auto max-h-[250px] overflow-y-auto"></div>
-          <div class="h-[300px] w-full">
+          <div id="waterTableContainer" class="hidden md:block mb-6 overflow-x-auto max-h-[250px] overflow-y-auto"></div>
+          <div class="h-[240px] sm:h-[300px] w-full">
             <canvas id="waterChart"></canvas>
           </div>
         </div>
@@ -236,8 +236,8 @@
             </div>
             <span class="text-xs font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded">repairs</span>
           </div>
-          <div id="maintenanceTableContainer" class="mb-6 overflow-x-auto max-h-[250px] overflow-y-auto"></div>
-          <div class="h-[300px] w-full">
+          <div id="maintenanceTableContainer" class="hidden md:block mb-6 overflow-x-auto max-h-[250px] overflow-y-auto"></div>
+          <div class="h-[240px] sm:h-[300px] w-full">
             <canvas id="maintenanceChart"></canvas>
           </div>
         </div>
@@ -320,20 +320,21 @@
     }
 
     function baseOptions(tickCallback) {
+      const compactChart = window.matchMedia('(max-width: 639px)').matches;
       return {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
           legend: {
             display: true,
-            position: 'top',
-            align: 'end',
+            position: compactChart ? 'bottom' : 'top',
+            align: compactChart ? 'start' : 'end',
             labels: {
               usePointStyle: true,
-              padding: 16,
+              padding: compactChart ? 10 : 16,
               font: {
                 family: "'Outfit', sans-serif",
-                size: 13,
+                size: compactChart ? 11 : 13,
                 weight: '700'
               },
               color: '#1e293b'
@@ -361,7 +362,7 @@
               drawBorder: false
             },
             ticks: {
-              font: { family: "'Outfit', sans-serif", size: 12, weight: '600' },
+              font: { family: "'Outfit', sans-serif", size: compactChart ? 10 : 12, weight: '600' },
               color: '#475569',
               callback: tickCallback
             }
@@ -369,8 +370,12 @@
           x: {
             grid: { display: false },
             ticks: {
-              font: { family: "'Outfit', sans-serif", size: 12, weight: '600' },
-              color: '#475569'
+              font: { family: "'Outfit', sans-serif", size: compactChart ? 10 : 12, weight: '600' },
+              color: '#475569',
+              maxRotation: compactChart ? 45 : 0,
+              minRotation: compactChart ? 45 : 0,
+              autoSkip: true,
+              maxTicksLimit: compactChart ? 6 : undefined
             }
           }
         }

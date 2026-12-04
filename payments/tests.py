@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from io import StringIO
@@ -11,7 +12,7 @@ from unittest.mock import patch
 from accounts.models import User
 from accounts.admin_payment_views import _admin_payment_queryset
 from billing.models import BillingInvoice, BillLineItem, MonthlyBill
-from payments.models import ManualPayment
+from payments.models import ManualPayment, PaymentAccount
 from payments.paymongo_workflow import (
     auto_approve_paymongo_payment,
     get_pending_paymongo_payment,
@@ -21,6 +22,50 @@ from payments.paymongo_workflow import (
 from payments.services import should_relabel_full_payment_as_rent_only
 from rentals.models import Lease, TenantProfile, Unit
 from rentals.views import _payment_preview_rows, _payment_totals
+
+
+class PaymentAccountFormTests(TestCase):
+    def test_bank_account_requires_a_bank_name(self):
+        from accounts.admin_portal_forms import PaymentAccountForm
+
+        form = PaymentAccountForm(data={
+            "method": PaymentAccount.METHOD_BANK,
+            "label": "Primary bank",
+            "account_name": "Jane Smith",
+            "account_number": "1234567890",
+            "bank_name": "",
+            "instructions": "",
+            "is_enabled": "on",
+            "display_order": 0,
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("bank_name", form.errors)
+
+    def test_changing_bank_account_to_gcash_clears_bank_name(self):
+        from accounts.admin_portal_forms import PaymentAccountForm
+
+        account = PaymentAccount.objects.create(
+            method=PaymentAccount.METHOD_BANK,
+            label="Primary bank",
+            account_name="Jane Smith",
+            account_number="1234567890",
+            bank_name="Example Bank",
+        )
+        form = PaymentAccountForm(data={
+            "method": PaymentAccount.METHOD_GCASH,
+            "label": "Primary GCash",
+            "account_name": "Jane Smith",
+            "account_number": "09171234567",
+            "bank_name": "Example Bank",
+            "instructions": "",
+            "is_enabled": "on",
+            "display_order": 0,
+        }, instance=account)
+
+        self.assertTrue(form.is_valid(), form.errors)
+        updated = form.save()
+        self.assertEqual(updated.bank_name, "")
 
 
 class AdvancePaymentRelabelTests(TestCase):
@@ -494,6 +539,96 @@ class F2FCashScheduleTests(TestCase):
         self.assertEqual(out_of_hours_response.status_code, 200)
         self.assertContains(out_of_hours_response, "office hours")
         self.assertEqual(ManualPayment.objects.filter(payment_method="CASH").count(), 0)
+
+
+class ManualTransferProofTests(TestCase):
+    def setUp(self):
+        self.tenant = User.objects.create_user(
+            email="proof.tenant@example.test",
+            username="prooftenant",
+            password="password123",
+            role=User.Role.TENANT,
+        )
+        self.admin = User.objects.create_user(
+            email="proof.admin@example.test",
+            username="proofadmin",
+            password="password123",
+            role=User.Role.ADMIN,
+        )
+        unit = Unit.objects.create(number="PROOF-101")
+        lease = Lease.objects.create(
+            tenant=self.tenant,
+            unit=unit,
+            monthly_rent=Decimal("10000.00"),
+            due_day=5,
+            start_date=date(2026, 1, 1),
+            status=Lease.STATUS_ACTIVE,
+            is_active=True,
+        )
+        self.bill = MonthlyBill.objects.create(
+            lease=lease,
+            billing_month=date(2026, 2, 1),
+            due_date=date(2026, 2, 5),
+            base_rent=Decimal("10000.00"),
+            total_due=Decimal("10000.00"),
+            status="UNPAID",
+        )
+
+    def test_bank_transfer_requires_proof_server_side_and_keeps_bank_context(self):
+        self.client.force_login(self.tenant)
+
+        response = self.client.post(reverse("manual_bank_transfer_payment"), {
+            "reference_code": "BANK-NO-PROOF",
+            "bill_ids": str(self.bill.id),
+            "payment_type": "full",
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Upload a payment receipt or screenshot")
+        self.assertEqual(response.context["payment_method"], "BANK")
+        self.assertFalse(ManualPayment.objects.filter(user=self.tenant).exists())
+
+    def test_bank_transfer_with_valid_pdf_proof_is_saved(self):
+        self.client.force_login(self.tenant)
+        proof = SimpleUploadedFile("receipt.pdf", b"%PDF-1.4\nreceipt", content_type="application/pdf")
+
+        response = self.client.post(reverse("manual_bank_transfer_payment"), {
+            "reference_code": "BANK-WITH-PROOF",
+            "bill_ids": str(self.bill.id),
+            "payment_type": "full",
+            "payment_proof": proof,
+        })
+
+        self.assertRedirects(response, reverse("tenant_dashboard"))
+        payment = ManualPayment.objects.get(user=self.tenant)
+        self.assertEqual(payment.payment_method, "BANK")
+        # Storage assigns a safe UUID filename, while preserving the validated type.
+        self.assertTrue(payment.payment_proof.name.endswith(".pdf"))
+
+    def test_admin_can_filter_bank_transfers(self):
+        ManualPayment.objects.create(
+            user=self.tenant,
+            reference_code="BANK-FILTER",
+            bill_ids=str(self.bill.id),
+            payment_type="full",
+            payment_method="BANK",
+            amount=Decimal("10000.00"),
+        )
+        ManualPayment.objects.create(
+            user=self.tenant,
+            reference_code="GCASH-FILTER",
+            bill_ids=str(self.bill.id),
+            payment_type="full",
+            payment_method="GCASH",
+            amount=Decimal("10000.00"),
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse("admin_payments"), {"method": "BANK"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "BANK-FILTER")
+        self.assertNotContains(response, "GCASH-FILTER")
 
 
 class PayMongoDraftIntegrityTests(TestCase):

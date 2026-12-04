@@ -33,13 +33,23 @@ This resolution is used for all tenant payment methods:
 
 | Payment method | Route | Request behavior |
 | --- | --- | --- |
-| Manual GCash | `/payments/gcash/manual/` | Accepts the preview handoff and submits a GCash reference for admin verification. |
+| Manual GCash | `/payments/gcash/manual/` | Accepts the preview handoff, presents enabled GCash accounts, and submits a reference and payment proof for admin verification. |
+| Bank transfer | `/payments/bank/manual/` | Accepts the preview handoff, presents enabled bank-transfer accounts, and submits a reference and payment proof for admin verification. |
 | Face-to-face cash | `/payments/cash/f2f/` | Accepts the preview handoff and schedules a cash appointment. |
 | PayMongo | `/payments/paymongo/checkout/` | Accepts **POST only**, creates a hosted checkout from the server-derived amount, then redirects to PayMongo. |
 
-All payment forms include Django CSRF protection. A GCash submission additionally
-requires a reference code; a cash request additionally requires a valid office
-schedule.
+All payment forms include Django CSRF protection. A GCash or bank-transfer
+submission additionally requires a reference code and payment proof. The proof
+must be a PDF, PNG, JPG, or JPEG no larger than 10 MB. A cash request requires a
+valid office schedule.
+
+Manual-transfer account coordinates are administered in **Admin Informations**.
+Only enabled accounts are visible to tenants; GCash and bank-transfer pages each
+show accounts for their own method, ordered by `display_order` and then ID. If a
+page has multiple accounts, it is a static carousel: the tenant changes cards
+only by selecting a previous or next arrow. See
+[`docs/admin_information.md`](admin_information.md) for the CMS workflow and
+preview behavior.
 
 ## PayMongo draft behavior
 

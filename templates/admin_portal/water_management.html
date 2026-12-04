@@ -44,21 +44,26 @@
       line-height: 1.2;
     }
   }
+  @media (max-width: 1279px) {
+    .water-reading-table { min-width: 760px; table-layout: auto; }
+  }
   @media (max-width: 640px) {
+    .water-reading-scroll { position: relative; }
+    .water-reading-table { min-width: 700px; table-layout: auto; }
     .water-reading-table .water-phone-optional,
     .water-reading-table col.water-phone-optional { display: none; }
     .water-reading-table th,
     .water-reading-table td { padding: .65rem .4rem; }
     .water-reading-table th { font-size: .58rem; letter-spacing: .02em; }
-    .water-reading-table col:nth-child(1) { width: 39% !important; }
-    .water-reading-table col:nth-child(3) { width: 22% !important; }
-    .water-reading-table col:nth-child(4) { width: 12% !important; }
-    .water-reading-table col:nth-child(9) { width: 12% !important; }
-    .water-reading-table col:nth-child(10) { width: 15% !important; }
+    .water-reading-table col:nth-child(1) { width: 260px !important; }
+    .water-reading-table col:nth-child(3) { width: 125px !important; }
+    .water-reading-table col:nth-child(4) { width: 85px !important; }
+    .water-reading-table col:nth-child(9) { width: 92px !important; }
+    .water-reading-table col:nth-child(10) { width: 130px !important; }
     .water-reading-table .col-tenant .w-10 { width: 2rem; height: 2rem; font-size: .75rem; }
     .water-reading-table .col-tenant .text-base { font-size: .75rem; }
     .water-reading-table .col-tenant .text-sm { font-size: .66rem; }
-    .water-reading-table .col-current .w-24 { width: 100%; min-width: 0; padding-left: .35rem; padding-right: .35rem; }
+    .water-reading-table .col-current .w-24 { width: 7rem; min-width: 7rem; padding-left: .6rem; padding-right: .6rem; }
   }
 </style>
 <div class="water-management-wrapper w-full mx-auto font-sans text-slate-900 space-y-4 pb-6 px-2 sm:px-4 lg:px-6 py-4">
@@ -76,7 +81,7 @@
   </header>
 
   <!-- Summary Metric Overview Cards (Consistent Iconless Layout) -->
-  <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+  <section class="grid grid-cols-1 min-[390px]:grid-cols-2 xl:grid-cols-4 gap-3">
     
     <!-- Total Units -->
     <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs border-l-4 border-l-blue-600 flex flex-col justify-between hover:shadow-md hover:-translate-y-1 transition-all duration-300">
@@ -127,7 +132,7 @@
   </section>
 
   <!-- Configuration & Timeline Top Row -->
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
       
       {% if not is_staff_portal %}
       <!-- Water Rate Settings Box -->
@@ -331,6 +336,7 @@
           <input type="hidden" name="month" value="{{ month }}">
           <input type="hidden" name="year" value="{{ year }}">
 
+          <p class="xl:hidden px-5 pt-3 text-xs font-semibold text-slate-500">Swipe the worksheet horizontally to view every reading field.</p>
           <div class="water-reading-scroll custom-scrollbar" role="region" aria-label="Water meter readings" tabindex="0">
             <table class="water-reading-table text-left border-collapse">
               <colgroup>

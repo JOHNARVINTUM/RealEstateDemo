@@ -110,6 +110,8 @@
               <span class="inline-block px-2.5 py-1 rounded bg-blue-50 border border-blue-200 text-blue-800 text-[10px] font-extrabold uppercase select-none">
                 GCash
               </span>
+            {% elif p.payment_method == "BANK" %}
+              <span class="inline-block px-2.5 py-1 rounded bg-violet-50 border border-violet-200 text-violet-800 text-[10px] font-extrabold uppercase select-none">Bank</span>
             {% elif p.payment_method == "PAYMONGO" %}
               <span class="inline-block px-2.5 py-1 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-extrabold uppercase select-none">
                 PayMongo{% if p.paid_via %} · {{ p.paid_via|title }}{% endif %}
@@ -134,10 +136,10 @@
             </div>
           </td>
           <td class="payment-reference px-5 py-4 relative group/details">
-            {% if p.payment_method == "GCASH" %}
+            {% if p.payment_method == "GCASH" or p.payment_method == "BANK" %}
               <strong class="text-xs font-mono font-bold text-slate-800 inline-block border-b border-dashed border-slate-300 cursor-help">{{ p.reference_code }}</strong>
               <div class="absolute {% if forloop.counter <= 3 %}top-full mt-2{% else %}bottom-full mb-2{% endif %} left-1/2 -translate-x-1/2 w-max px-3 py-1.5 bg-slate-900 text-white rounded-lg shadow-xl text-xs font-bold opacity-0 invisible group-hover/details:opacity-100 group-hover/details:visible transition-all duration-300 z-50 pointer-events-none border border-slate-700 delay-[150ms]">
-                GCash Reference
+                {% if p.payment_method == "BANK" %}Bank Transfer Reference{% else %}GCash Reference{% endif %}
                 <div class="absolute {% if forloop.counter <= 3 %}bottom-full left-1/2 -translate-x-1/2 border-[5px] border-transparent border-b-slate-900{% else %}top-full left-1/2 -translate-x-1/2 border-[5px] border-transparent border-t-slate-900{% endif %}"></div>
               </div>
             {% elif p.payment_method == "PAYMONGO" %}
@@ -195,8 +197,8 @@
               {% if p.status == "PENDING" %}
                 {% if p.payment_method == "PAYMONGO" %}
                   <span class="px-2.5 py-1.5 bg-emerald-50 border border-emerald-200 rounded text-emerald-800 text-[10px] font-bold">Auto-Approved</span>
-                {% elif p.payment_method == "GCASH" %}
-                  <form method="post" action="{% url 'admin_approve_payment' p.id %}" class="confirm-action inline-block" data-confirm="Approve ₱{{ p.amount|floatformat:2|intcomma }} GCash payment from {{ p.user.email }}?&#10;&#10;Reference: {{ p.reference_code }}&#10;Type: {{ p.payment_type }}&#10;Bills: {{ p.bill_ids }}">
+                {% elif p.payment_method == "GCASH" or p.payment_method == "BANK" %}
+                  <form method="post" action="{% url 'admin_approve_payment' p.id %}" class="confirm-action inline-block" data-confirm="Approve ₱{{ p.amount|floatformat:2|intcomma }} {% if p.payment_method == 'BANK' %}bank transfer{% else %}GCash payment{% endif %} from {{ p.user.email }}?&#10;&#10;Reference: {{ p.reference_code }}&#10;Type: {{ p.payment_type }}&#10;Bills: {{ p.bill_ids }}">
                     {% csrf_token %}
                     <button type="submit" data-loading-button data-loading-text="Approving..." class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200 rounded text-emerald-800 text-xs font-bold transition-colors" title="Authorize Transfer">
                       <span class="button-label">Approve</span>

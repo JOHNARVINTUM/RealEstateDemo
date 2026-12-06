@@ -418,6 +418,268 @@ def admin_billing_export_csv(request):
 
 
 @admin_required
+def admin_billing_export_xlsx(request):
+    from calendar import month_name
+    from io import BytesIO
+
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.worksheet.table import Table, TableStyleInfo
+
+    q = request.GET.get("q", "").strip()
+    status_filter = request.GET.get("status", "").strip()
+    month_filter = request.GET.get("month", "").strip()
+    year_filter = request.GET.get("year", "").strip()
+    active_tab = request.GET.get("tab", "active")
+    if active_tab not in ("active", "upcoming"):
+        active_tab = "active"
+
+    today = timezone.localdate()
+    current_month = today.replace(day=1)
+    bills_qs = MonthlyBill.objects.select_related(
+        "lease",
+        "lease__unit",
+        "lease__tenant",
+        "lease__tenant__tenantprofile",
+    ).prefetch_related("line_items")
+    if q:
+        for term in q.split():
+            bills_qs = bills_qs.filter(
+                Q(lease__tenant__email__icontains=term)
+                | Q(lease__tenant__username__icontains=term)
+                | Q(lease__tenant__tenantprofile__first_name__icontains=term)
+                | Q(lease__tenant__tenantprofile__last_name__icontains=term)
+                | Q(lease__unit__number__icontains=term)
+                | Q(payment_reference__icontains=term)
+            )
+    if month_filter.isdigit():
+        bills_qs = bills_qs.filter(billing_month__month=int(month_filter))
+    if year_filter.isdigit():
+        bills_qs = bills_qs.filter(billing_month__year=int(year_filter))
+
+    bills = [
+        bill
+        for bill in bills_qs.order_by("-billing_month", "-id")
+        if not _is_unpaid_duplicate_shell(bill)
+    ]
+    if active_tab == "active" and not month_filter and not year_filter:
+        bills = [bill for bill in bills if _bill_month_start(bill) == current_month]
+
+    if active_tab == "upcoming":
+        bills = [bill for bill in bills if _bill_is_coming_soon(bill, current_month)]
+        bills.sort(key=lambda bill: (
+            _bill_month_start(bill),
+            bill.due_date or date.max,
+            (getattr(bill.lease.unit, "number", "") or "").upper(),
+            bill.pk,
+        ))
+    else:
+        bills = _filtered_admin_billing_rows(
+            bills,
+            scope_month=_selected_scope_month(month_filter, year_filter, current_month),
+            today=today,
+            status_filter=status_filter,
+        )
+
+    columns = [
+        "Tenant Name", "Email", "Unit", "Billing Month", "Due Date",
+        "Base Rent", "Water Amount", "Interest", "Total Due",
+        "Rent Paid", "Water Paid", "Total Balance",
+        "Status", "Payment Reference", "Paid At",
+    ]
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Billing Report"
+    sheet.sheet_view.showGridLines = False
+    sheet.freeze_panes = "B11"
+
+    navy = "233B50"
+    blue = "336B87"
+    pale_blue = "EAF1F6"
+    light_fill = "F4F7FA"
+    border_color = "D7E0E8"
+    white = "FFFFFF"
+    muted = "64748B"
+    thin_border = Border(
+        left=Side(style="thin", color=border_color),
+        right=Side(style="thin", color=border_color),
+        top=Side(style="thin", color=border_color),
+        bottom=Side(style="thin", color=border_color),
+    )
+
+    last_col = len(columns) + 1  # Column A is a breathing-space gutter.
+    sheet.merge_cells(start_row=2, start_column=2, end_row=2, end_column=last_col)
+    title = sheet.cell(row=2, column=2, value="Rent & Bills | Billing Report")
+    title.font = Font(name="Aptos Display", size=18, bold=True, color=navy)
+    title.alignment = Alignment(vertical="center")
+    sheet.row_dimensions[2].height = 32
+
+    tab_label = "Coming Soon" if active_tab == "upcoming" else "Current Bills"
+    sheet.merge_cells(start_row=3, start_column=2, end_row=3, end_column=last_col)
+    subtitle = sheet.cell(row=3, column=2, value=f"{tab_label} · Exported {today:%d %b %Y}")
+    subtitle.font = Font(name="Aptos", size=10, color=muted)
+
+    if month_filter.isdigit() and 1 <= int(month_filter) <= 12 and year_filter.isdigit():
+        period_label = f"{month_name[int(month_filter)]} {year_filter}"
+    elif year_filter.isdigit():
+        period_label = year_filter
+    elif month_filter.isdigit() and 1 <= int(month_filter) <= 12:
+        period_label = f"{month_name[int(month_filter)]} · All years"
+    elif active_tab == "upcoming":
+        period_label = "Coming Soon"
+    else:
+        period_label = current_month.strftime("%B %Y")
+
+    total_due = sum((bill.total_due or Decimal("0.00") for bill in bills), Decimal("0.00"))
+    total_outstanding = sum((_bill_balance_amount(bill) for bill in bills), Decimal("0.00"))
+    paid_count = sum(1 for bill in bills if _bill_operational_state(bill, today) == "PAID")
+    summary_cards = [
+        (2, "BILLS INCLUDED", len(bills), "0"),
+        (5, "TOTAL BILLED", float(total_due), '"₱"#,##0.00'),
+        (8, "OUTSTANDING", float(total_outstanding), '"₱"#,##0.00'),
+        (11, "PAID BILLS", paid_count, "0"),
+        (14, "BILLING PERIOD", period_label, "@"),
+    ]
+    for start_col, label, value, number_format in summary_cards:
+        end_col = min(start_col + 2, last_col)
+        sheet.merge_cells(start_row=5, start_column=start_col, end_row=5, end_column=end_col)
+        sheet.merge_cells(start_row=6, start_column=start_col, end_row=6, end_column=end_col)
+        label_cell = sheet.cell(row=5, column=start_col, value=label)
+        value_cell = sheet.cell(row=6, column=start_col, value=value)
+        for row in (5, 6):
+            for col in range(start_col, end_col + 1):
+                cell = sheet.cell(row=row, column=col)
+                cell.fill = PatternFill("solid", fgColor=pale_blue)
+                cell.border = thin_border
+        label_cell.font = Font(name="Aptos", size=9, bold=True, color=blue)
+        value_cell.font = Font(name="Aptos Display", size=14, bold=True, color=navy)
+        value_cell.number_format = number_format
+        value_cell.alignment = Alignment(vertical="center")
+    sheet.row_dimensions[5].height = 20
+    sheet.row_dimensions[6].height = 28
+
+    header_row = 10
+    for offset, column_name in enumerate(columns, start=2):
+        cell = sheet.cell(row=header_row, column=offset, value=column_name)
+        cell.fill = PatternFill("solid", fgColor=navy)
+        cell.font = Font(name="Aptos", size=10, bold=True, color=white)
+        cell.alignment = Alignment(vertical="center", wrap_text=True)
+        cell.border = thin_border
+    sheet.row_dimensions[header_row].height = 30
+
+    money_columns = {"Base Rent", "Water Amount", "Interest", "Total Due", "Rent Paid", "Water Paid", "Total Balance"}
+    for row_number, bill in enumerate(bills, start=header_row + 1):
+        try:
+            profile = bill.lease.tenant.tenantprofile
+            tenant_name = f"{profile.first_name} {profile.last_name}".strip()
+            tenant_name = tenant_name or bill.lease.tenant.email
+        except Exception:
+            tenant_name = bill.lease.tenant.email
+        display_state = bill.billing_state
+        status_label = {
+            "PAID": "Paid",
+            "OVERDUE": "Late",
+            "DUE": "Due",
+            "UPCOMING": "Upcoming",
+        }.get(display_state, bill.get_status_display())
+        if bill.status == "PARTIALLY_PAID" and display_state != "PAID":
+            status_label = f"{status_label} · Partly paid"
+        paid_at = bill.paid_at
+        if paid_at and timezone.is_aware(paid_at):
+            paid_at = timezone.localtime(paid_at).replace(tzinfo=None)
+        values = [
+            tenant_name,
+            bill.lease.tenant.email,
+            bill.lease.unit.number,
+            bill.billing_month,
+            bill.due_date,
+            float(bill.base_rent or Decimal("0.00")),
+            float(bill.water_amount or Decimal("0.00")),
+            float(bill.interest or Decimal("0.00")),
+            float(bill.total_due or Decimal("0.00")),
+            float(bill.rent_paid or Decimal("0.00")),
+            float(bill.water_paid or Decimal("0.00")),
+            float(_bill_balance_amount(bill)),
+            status_label,
+            bill.payment_reference or "",
+            paid_at,
+        ]
+        for offset, (column_name, value) in enumerate(zip(columns, values), start=2):
+            cell = sheet.cell(row=row_number, column=offset, value=value)
+            cell.border = thin_border
+            cell.font = Font(name="Aptos", size=10, color=navy)
+            cell.alignment = Alignment(vertical="center")
+            if row_number % 2 == 0:
+                cell.fill = PatternFill("solid", fgColor=light_fill)
+            if column_name in money_columns:
+                cell.number_format = '"₱"#,##0.00;[Red]("₱"#,##0.00)'
+                cell.alignment = Alignment(horizontal="right", vertical="center")
+            elif column_name == "Billing Month":
+                cell.number_format = "mmmm yyyy"
+            elif column_name == "Due Date":
+                cell.number_format = "dd mmm yyyy"
+            elif column_name == "Paid At":
+                cell.number_format = "dd mmm yyyy hh:mm"
+            elif isinstance(value, str):
+                # Keep tenant-provided text from being interpreted as an Excel formula.
+                cell.data_type = "s"
+        sheet.row_dimensions[row_number].height = 22
+
+    last_row = max(header_row, header_row + len(bills))
+    if bills:
+        table = Table(displayName="BillingDetailTable", ref=f"B{header_row}:P{last_row}")
+        table.tableStyleInfo = TableStyleInfo(
+            name="TableStyleMedium2",
+            showFirstColumn=False,
+            showLastColumn=False,
+            showRowStripes=False,
+            showColumnStripes=False,
+        )
+        sheet.add_table(table)
+    else:
+        sheet.auto_filter.ref = f"B{header_row}:P{header_row}"
+        sheet.merge_cells(start_row=11, start_column=2, end_row=11, end_column=last_col)
+        empty_cell = sheet.cell(row=11, column=2, value="No billing records match the selected filters.")
+        empty_cell.font = Font(name="Aptos", italic=True, color=muted)
+
+    widths = {
+        "B": 25, "C": 30, "D": 12, "E": 18, "F": 15,
+        "G": 15, "H": 15, "I": 15, "J": 15, "K": 15,
+        "L": 15, "M": 16, "N": 18, "O": 26, "P": 21,
+    }
+    for column, width in widths.items():
+        sheet.column_dimensions[column].width = width
+    sheet.column_dimensions["A"].width = 3
+    sheet.sheet_properties.pageSetUpPr.fitToPage = True
+    sheet.page_setup.fitToWidth = 1
+    sheet.page_setup.fitToHeight = 0
+    sheet.page_setup.orientation = "landscape"
+    sheet.print_title_rows = f"1:{header_row}"
+
+    output = BytesIO()
+    workbook.save(output)
+    output.seek(0)
+
+    filename_parts = ["billing_report"]
+    if month_filter.isdigit() and 1 <= int(month_filter) <= 12 and year_filter.isdigit():
+        filename_parts.append(f"{month_name[int(month_filter)]}_{year_filter}")
+    elif year_filter.isdigit():
+        filename_parts.append(year_filter)
+    elif active_tab == "upcoming":
+        filename_parts.append("coming_soon")
+    else:
+        filename_parts.append(current_month.strftime("%b_%Y"))
+    filename = "_".join(filename_parts) + ".xlsx"
+
+    response = HttpResponse(
+        output.getvalue(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+@admin_required
 def admin_billing(request):
     q = request.GET.get("q", "").strip()
     status_filter = request.GET.get("status", "").strip()

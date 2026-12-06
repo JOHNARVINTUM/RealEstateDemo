@@ -51,6 +51,8 @@ from .admin_tenant_views import (
     admin_view_attachment,
     admin_delete_attachment,
 )
+from .admin_existing_tenant_views import admin_import_existing_tenants
+from .admin_unit_import_views import admin_import_units
 from .admin_maintenance_views import (
     admin_maintenance,
     admin_staff_add,
@@ -73,6 +75,7 @@ from .admin_billing_views import (
     admin_billing,
     admin_cleanup_duplicate_bills,
     admin_billing_export_csv,
+    admin_billing_export_xlsx,
     admin_repair_late_fees,
     admin_send_bill_warning,
     admin_mark_bill_paid,
@@ -108,6 +111,7 @@ from .admin_portal_views_water import (
 urlpatterns = [
     path("dashboard/", admin_dashboard, name="admin_dashboard"),
     path("tenants/", admin_tenants, name="admin_tenants"),
+    path("tenants/import-existing/", admin_import_existing_tenants, name="admin_import_existing_tenants"),
     path("tenants/<int:tenant_id>/", admin_tenant_detail, name="admin_tenant_detail"),
     path("tenants/<int:tenant_id>/edit/", admin_edit_tenant, name="admin_edit_tenant"),
     path("tenants/<int:tenant_id>/delete/", admin_delete_tenant, name="admin_delete_tenant"),
@@ -117,6 +121,7 @@ urlpatterns = [
     path("billing/", admin_billing, name="admin_billing"),
     path("billing/cleanup-duplicates/", admin_cleanup_duplicate_bills, name="admin_cleanup_duplicate_bills"),
     path("billing/export/", admin_billing_export_csv, name="admin_billing_export_csv"),
+    path("billing/export/xlsx/", admin_billing_export_xlsx, name="admin_billing_export_xlsx"),
     path("billing/repair-late-fees/", admin_repair_late_fees, name="admin_repair_late_fees"),
     path("billing/<int:bill_id>/send-warning/", admin_send_bill_warning, name="admin_send_bill_warning"),
     path("billing/mark_paid/<int:bill_id>/", admin_mark_bill_paid, name="admin_mark_bill_paid"),
@@ -176,6 +181,7 @@ urlpatterns = [
     
     # Unit Management
     path("units/", admin_units, name="admin_units"),
+    path("units/import-batch/", admin_import_units, name="admin_import_units"),
     path("units/<int:unit_id>/", admin_unit_detail, name="admin_unit_detail"),
     path("units/<int:unit_id>/edit/", admin_edit_unit, name="admin_edit_unit"),
     path("units/<int:unit_id>/delete/", admin_delete_unit, name="admin_delete_unit"),

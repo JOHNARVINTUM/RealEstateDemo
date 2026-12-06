@@ -1,0 +1,278 @@
+{% extends "admin_portal/base.html" %}
+{% load humanize %}
+
+{% block title %}Import Existing Tenants | Core Administration{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto space-y-6 pb-12 text-slate-900">
+  <nav>
+    <a href="{{ back_url }}" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+      <span aria-hidden="true">←</span> Back to Tenants
+    </a>
+  </nav>
+
+  <header class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <p class="text-sm font-bold text-blue-700">CURRENT RESIDENTS</p>
+    <h1 class="mt-1 text-3xl font-black tracking-tight">Import Existing Tenants</h1>
+    <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
+      Add residents who already live at Sta. Maria in one batch. Upload a CSV, review every row, then confirm the import.
+    </p>
+  </header>
+
+  <section class="grid gap-4 lg:grid-cols-3">
+    <article class="rounded-xl border border-slate-200 bg-white p-5">
+      <h2 class="font-extrabold">What gets added</h2>
+      <p class="mt-2 text-sm leading-6 text-slate-600">A tenant account, an active lease, an occupied unit, and a bill for the current month.</p>
+    </article>
+    <article class="rounded-xl border border-slate-200 bg-white p-5">
+      <h2 class="font-extrabold">What stays out</h2>
+      <p class="mt-2 text-sm leading-6 text-slate-600">Past bills, payments, receipts, and move-in payment events are not invented or imported.</p>
+    </article>
+    <article class="rounded-xl border border-amber-200 bg-amber-50 p-5">
+      <h2 class="font-extrabold text-amber-950">Before you confirm</h2>
+      <p class="mt-2 text-sm leading-6 text-amber-900">The deposit amount is copied from the agreement. Login details are emailed to each tenant after the import is saved.</p>
+    </article>
+  </section>
+
+  <section class="rounded-2xl border border-blue-200 bg-white p-6 shadow-sm">
+    <div>
+      <p class="text-sm font-bold text-blue-700">MANUAL ENTRY</p>
+      <h2 class="mt-1 text-xl font-extrabold">Add residents directly</h2>
+      <p class="mt-1 text-sm text-slate-600">Add one or more existing residents here. Choose an available room and its listed rent fills in automatically; adjust it if the agreement differs.</p>
+    </div>
+    {% if available_units %}
+    <form method="post" class="mt-5 space-y-5">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="manual_preview">
+      <div id="manual-resident-rows" class="space-y-4">
+        {% for row in manual_values %}
+        <fieldset class="manual-resident-row rounded-xl border border-slate-200 bg-slate-50/60 p-4" data-index="{{ forloop.counter0 }}">
+          <legend class="px-2 text-sm font-extrabold text-slate-800">Resident <span class="resident-number">{{ forloop.counter }}</span></legend>
+          <button type="button" data-remove-resident class="mb-3 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100">Remove resident</button>
+          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <label for="resident-{{ forloop.counter0 }}-first_name" class="mb-1.5 block text-sm font-bold text-slate-700">First name</label>
+              <input id="resident-{{ forloop.counter0 }}-first_name" name="resident-{{ forloop.counter0 }}-first_name" required maxlength="60" value="{{ row.first_name|default:'' }}" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">
+            </div>
+            <div>
+              <label for="resident-{{ forloop.counter0 }}-last_name" class="mb-1.5 block text-sm font-bold text-slate-700">Last name</label>
+              <input id="resident-{{ forloop.counter0 }}-last_name" name="resident-{{ forloop.counter0 }}-last_name" required maxlength="60" value="{{ row.last_name|default:'' }}" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">
+            </div>
+            <div>
+              <label for="resident-{{ forloop.counter0 }}-email" class="mb-1.5 block text-sm font-bold text-slate-700">Email</label>
+              <input id="resident-{{ forloop.counter0 }}-email" name="resident-{{ forloop.counter0 }}-email" type="email" required value="{{ row.email|default:'' }}" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">
+            </div>
+            <div>
+              <label for="resident-{{ forloop.counter0 }}-contact_no" class="mb-1.5 block text-sm font-bold text-slate-700">Contact number <span class="font-normal text-slate-500">(optional)</span></label>
+              <input id="resident-{{ forloop.counter0 }}-contact_no" name="resident-{{ forloop.counter0 }}-contact_no" value="{{ row.contact_no|default:'' }}" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">
+            </div>
+            <div>
+              <label for="resident-{{ forloop.counter0 }}-unit_number" class="mb-1.5 block text-sm font-bold text-slate-700">Available room</label>
+              <select id="resident-{{ forloop.counter0 }}-unit_number" name="resident-{{ forloop.counter0 }}-unit_number" data-resident-unit required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">
+                <option value="">Select a room</option>
+                {% for unit in available_units %}
+                <option value="{{ unit.number }}" data-monthly-rent="{{ unit.monthly_rent }}" {% if row.unit_number == unit.number %}selected{% endif %}>{{ unit.number }} · ₱{{ unit.monthly_rent|intcomma }} / month</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label for="resident-{{ forloop.counter0 }}-monthly_rent" class="mb-1.5 block text-sm font-bold text-slate-700">Monthly rent</label>
+              <input id="resident-{{ forloop.counter0 }}-monthly_rent" name="resident-{{ forloop.counter0 }}-monthly_rent" type="number" min="0.01" step="0.01" required value="{{ row.monthly_rent|default:'' }}" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">
+            </div>
+            <div>
+              <label for="resident-{{ forloop.counter0 }}-security_deposit" class="mb-1.5 block text-sm font-bold text-slate-700">Security deposit</label>
+              <input id="resident-{{ forloop.counter0 }}-security_deposit" name="resident-{{ forloop.counter0 }}-security_deposit" type="number" min="0" step="0.01" required value="{{ row.security_deposit|default:'' }}" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">
+            </div>
+            <div>
+              <label for="resident-{{ forloop.counter0 }}-start_date" class="mb-1.5 block text-sm font-bold text-slate-700">Lease start date</label>
+              <input id="resident-{{ forloop.counter0 }}-start_date" name="resident-{{ forloop.counter0 }}-start_date" type="date" required value="{{ row.start_date|default:'' }}" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">
+            </div>
+            <div>
+              <label for="resident-{{ forloop.counter0 }}-end_date" class="mb-1.5 block text-sm font-bold text-slate-700">Lease end date</label>
+              <input id="resident-{{ forloop.counter0 }}-end_date" name="resident-{{ forloop.counter0 }}-end_date" type="date" required value="{{ row.end_date|default:'' }}" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">
+            </div>
+            <div>
+              <label for="resident-{{ forloop.counter0 }}-due_day" class="mb-1.5 block text-sm font-bold text-slate-700">Rent due day</label>
+              <input id="resident-{{ forloop.counter0 }}-due_day" name="resident-{{ forloop.counter0 }}-due_day" type="number" min="1" max="31" required value="{{ row.due_day|default:'' }}" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">
+            </div>
+            <div>
+              <label for="resident-{{ forloop.counter0 }}-motorcycle_slots" class="mb-1.5 block text-sm font-bold text-slate-700">Motorcycle spaces</label>
+              <input id="resident-{{ forloop.counter0 }}-motorcycle_slots" name="resident-{{ forloop.counter0 }}-motorcycle_slots" type="number" min="0" max="100" value="{{ row.motorcycle_slots|default:'0' }}" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">
+            </div>
+            <div>
+              <label for="resident-{{ forloop.counter0 }}-car_slots" class="mb-1.5 block text-sm font-bold text-slate-700">Car spaces</label>
+              <input id="resident-{{ forloop.counter0 }}-car_slots" name="resident-{{ forloop.counter0 }}-car_slots" type="number" min="0" max="100" value="{{ row.car_slots|default:'0' }}" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">
+            </div>
+          </div>
+        </fieldset>
+        {% endfor %}
+      </div>
+      <div class="flex flex-col gap-2 sm:flex-row sm:justify-between">
+        <button id="add-another-resident" type="button" class="inline-flex min-h-11 items-center justify-center rounded-lg border border-blue-300 bg-blue-50 px-5 py-2 text-sm font-extrabold text-blue-800 hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">+ Add Another Resident</button>
+        <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-700 px-5 py-2 text-sm font-extrabold text-white hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Review Residents</button>
+      </div>
+    </form>
+    {% else %}
+    <p class="mt-4 rounded-lg bg-amber-50 p-4 text-sm font-semibold text-amber-900">There are no available rooms to assign. Add or free a unit first.</p>
+    {% endif %}
+  </section>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const rowsContainer = document.getElementById("manual-resident-rows");
+      const addButton = document.getElementById("add-another-resident");
+      if (!rowsContainer || !addButton) return;
+
+      let nextIndex = Math.max(...Array.from(rowsContainer.querySelectorAll(".manual-resident-row"), row => Number(row.dataset.index))) + 1;
+
+      function refreshRowLabels() {
+        const rows = Array.from(rowsContainer.querySelectorAll(".manual-resident-row"));
+        rows.forEach((row, index) => {
+          row.querySelector(".resident-number").textContent = String(index + 1);
+          row.querySelector("[data-remove-resident]").hidden = rows.length === 1;
+        });
+      }
+
+      addButton.addEventListener("click", function () {
+        const source = rowsContainer.querySelector(".manual-resident-row");
+        const clone = source.cloneNode(true);
+        const oldIndex = source.dataset.index;
+        const newIndex = String(nextIndex++);
+        clone.dataset.index = newIndex;
+        clone.querySelectorAll("input, select").forEach(function (field) {
+          field.name = field.name.replace(`resident-${oldIndex}-`, `resident-${newIndex}-`);
+          field.id = field.id.replace(`resident-${oldIndex}-`, `resident-${newIndex}-`);
+          if (field.tagName === "SELECT") {
+            field.value = "";
+          } else if (field.name.endsWith("motorcycle_slots") || field.name.endsWith("car_slots")) {
+            field.value = "0";
+          } else {
+            field.value = "";
+          }
+        });
+        clone.querySelectorAll("label[for]").forEach(function (label) {
+          label.htmlFor = label.htmlFor.replace(`resident-${oldIndex}-`, `resident-${newIndex}-`);
+        });
+        rowsContainer.appendChild(clone);
+        refreshRowLabels();
+        clone.querySelector("input")?.focus();
+      });
+
+      rowsContainer.addEventListener("click", function (event) {
+        const button = event.target.closest("[data-remove-resident]");
+        if (!button) return;
+        const rows = rowsContainer.querySelectorAll(".manual-resident-row");
+        if (rows.length > 1) {
+          button.closest(".manual-resident-row").remove();
+          refreshRowLabels();
+        }
+      });
+
+      rowsContainer.addEventListener("change", function (event) {
+        if (!event.target.matches("[data-resident-unit]")) return;
+        const selected = event.target.options[event.target.selectedIndex];
+        const rentInput = event.target.closest(".manual-resident-row").querySelector("input[name$='-monthly_rent']");
+        if (selected && selected.dataset.monthlyRent && rentInput) {
+          rentInput.value = selected.dataset.monthlyRent;
+          rentInput.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      });
+
+      refreshRowLabels();
+    });
+  </script>
+
+  {% if errors %}
+  <section class="rounded-xl border border-rose-200 bg-rose-50 p-5" role="alert" aria-live="polite">
+    <h2 class="font-extrabold text-rose-900">Please fix these items before importing</h2>
+    <ul class="mt-3 space-y-2 text-sm text-rose-900">
+      {% for error in errors %}
+      <li><strong>{% if error.row != "File" and error.row != "Import" %}Row {{ error.row }}{% else %}{{ error.row }}{% endif %}:</strong> {{ error.message }}</li>
+      {% endfor %}
+    </ul>
+    {% if preview_rows and not preview_token %}
+      <p class="mt-3 text-sm font-semibold text-rose-900">Nothing was imported. Correct the CSV and upload it again.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h2 class="text-xl font-extrabold">1. Prepare your CSV</h2>
+        <p class="mt-1 text-sm text-slate-600">Use the headings in the template. Dates must be YYYY-MM-DD; amounts should be plain numbers.</p>
+      </div>
+      <a href="?template=1" class="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 px-4 py-2 text-sm font-bold text-slate-800 hover:bg-slate-50">
+        Download CSV Template
+      </a>
+    </div>
+    <div class="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-700">
+      <p class="font-bold">Required columns</p>
+      <p class="mt-1 break-words font-mono text-xs leading-6">first_name, last_name, email, unit_number, monthly_rent, security_deposit, start_date, end_date, due_day</p>
+      <p class="mt-3 font-bold">Optional columns</p>
+      <p class="mt-1 break-words font-mono text-xs leading-6">contact_no, motorcycle_slots, car_slots</p>
+      <p class="mt-3 text-xs leading-5 text-slate-600">If there is no deposit or parking, enter 0. Do not include passwords or past payment history.</p>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="preview">
+      <div class="flex-1">
+        <label for="tenant-csv" class="mb-2 block text-sm font-bold text-slate-700">Choose CSV file</label>
+        <input id="tenant-csv" type="file" name="tenant_csv" accept=".csv,text/csv" required class="block min-h-11 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:font-bold file:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+      </div>
+      <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-slate-900 px-5 py-2 text-sm font-extrabold text-white hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+        Review File
+      </button>
+    </form>
+  </section>
+
+  {% if preview_rows and preview_token %}
+  <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="flex flex-col gap-2 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <p class="text-sm font-bold text-emerald-700">READY FOR REVIEW</p>
+        <h2 class="mt-1 text-xl font-extrabold">2. Check the residents</h2>
+      </div>
+      <span class="rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-700">{{ preview_rows|length }} resident{{ preview_rows|length|pluralize }}</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+        <thead class="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-600">
+          <tr>
+            <th class="px-4 py-3">Resident</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Unit</th>
+            <th class="px-4 py-3 text-right">Rent / Month</th><th class="px-4 py-3 text-right">Deposit</th>
+            <th class="px-4 py-3">Lease Dates</th><th class="px-4 py-3">Due Day</th><th class="px-4 py-3">Parking</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for row in preview_rows %}
+          <tr>
+            <td class="whitespace-nowrap px-4 py-3 font-bold">{{ row.first_name }} {{ row.last_name }}</td>
+            <td class="whitespace-nowrap px-4 py-3">{{ row.email }}</td>
+            <td class="px-4 py-3 font-bold">{{ row.unit_number }}</td>
+            <td class="whitespace-nowrap px-4 py-3 text-right">₱{{ row.monthly_rent|intcomma }}</td>
+            <td class="whitespace-nowrap px-4 py-3 text-right">₱{{ row.security_deposit|intcomma }}</td>
+            <td class="whitespace-nowrap px-4 py-3">{{ row.start_date }} – {{ row.end_date }}</td>
+            <td class="px-4 py-3">{{ row.due_day }}</td>
+            <td class="whitespace-nowrap px-4 py-3">{{ row.motorcycle_slots }} motorcycle · {{ row.car_slots }} car</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="flex flex-col gap-3 border-t border-slate-200 bg-slate-50 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <p class="text-sm leading-5 text-slate-600">Confirm only if the names, units, lease details, and deposits match your records. This action creates current-month bills.</p>
+      <form method="post" class="shrink-0">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="confirm">
+        <input type="hidden" name="confirmation_token" value="{{ preview_token }}">
+        <button type="submit" class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-emerald-700 px-5 py-2 text-sm font-extrabold text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 sm:w-auto">
+          Confirm Import
+        </button>
+      </form>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

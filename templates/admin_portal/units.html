@@ -17,12 +17,20 @@
       <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-slate-900 leading-tight">Rooms</h1>
       <p class="text-base text-slate-600 mt-2 font-bold leading-relaxed">Manage your rooms, check their size, and see who's living there.</p>
     </div>
-    <a href="{% url 'admin_create_unit' %}" class="inline-flex w-full xl:w-auto justify-center items-center gap-2 px-6 py-3 bg-slate-900 text-white rounded-xl font-black text-sm hover:bg-black transition-all shadow-lg active:scale-95">
-      <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
-      </svg>
-      Add New Room
-    </a>
+    <div class="flex w-full flex-col gap-2 sm:flex-row xl:w-auto">
+      <a href="{% url 'admin_import_units' %}" class="inline-flex w-full xl:w-auto justify-center items-center gap-2 px-5 py-3 bg-white border border-slate-300 text-slate-800 rounded-xl font-black text-sm hover:bg-slate-50 transition-all shadow-xs">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 16V4m0 0L8 8m4-4 4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"></path>
+        </svg>
+        Import / Update Units
+      </a>
+      <a href="{% url 'admin_create_unit' %}" class="inline-flex w-full xl:w-auto justify-center items-center gap-2 px-6 py-3 bg-slate-900 text-white rounded-xl font-black text-sm hover:bg-black transition-all shadow-lg active:scale-95">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
+        </svg>
+        Add New Room
+      </a>
+    </div>
   </header>
 
   <!-- Summary Metric Overview Cards -->

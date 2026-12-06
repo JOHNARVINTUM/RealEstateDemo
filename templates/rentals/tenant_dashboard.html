@@ -413,9 +413,15 @@
             </div>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
               <h2 class="text-2xl font-black text-white">Move-in payment</h2>
-              <span class="px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest {% if move_in_payment.status == 'APPROVED' %}bg-emerald-500/20 text-emerald-400 border border-emerald-500/30{% else %}bg-amber-500/20 text-amber-400 border border-amber-500/30{% endif %}">{{ move_in_payment.status }}</span>
+              <span class="px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest {% if move_in_payment.status == 'APPROVED' %}bg-emerald-500/20 text-emerald-400 border border-emerald-500/30{% elif move_in_payment.status == 'REJECTED' %}bg-rose-500/20 text-rose-300 border border-rose-500/30{% else %}bg-amber-500/20 text-amber-400 border border-amber-500/30{% endif %}">{{ move_in_payment.status }}</span>
             </div>
             <p class="text-sm font-semibold text-slate-400 mt-2">{{ move_in_payment.payment_method }} · Ref: {{ move_in_payment.reference_code }}</p>
+            {% if move_in_payment.status == "REJECTED" and move_in_payment.rejection_reason %}
+              <p class="mt-3 max-w-xl rounded-xl border border-rose-300/30 bg-rose-500/10 p-3 text-sm leading-6 text-rose-100">
+                <strong class="block text-xs font-black uppercase tracking-wide text-rose-200">Why it was rejected</strong>
+                {{ move_in_payment.rejection_reason }}
+              </p>
+            {% endif %}
           </div>
           <div class="tenant-dashboard-movein-amount relative shrink-0 border-t border-white/10 pt-4 min-[640px]:border-l min-[640px]:border-t-0 min-[640px]:pl-8 min-[640px]:pt-0">
             <strong class="text-3xl font-black tracking-tight text-white md:text-4xl">&#8369;{{ move_in_payment.amount|floatformat:2|intcomma }}</strong>
@@ -465,6 +471,13 @@
                   <p class="text-xs font-bold text-slate-500">{{ payment.created_at|date:"M d, Y" }}</p>
                 </div>
               </div>
+
+              {% if payment.status == "REJECTED" and payment.rejection_reason %}
+                <div class="ml-3 mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm leading-6 text-rose-900">
+                  <strong class="block text-xs font-black uppercase tracking-wide text-rose-800">Why it was rejected</strong>
+                  {{ payment.rejection_reason }}
+                </div>
+              {% endif %}
               
               {% if payment.payment_method == "CASH" and payment.preferred_date %}
                 <div class="ml-3 mt-4 pt-4 border-t border-slate-100 flex items-center justify-between">

@@ -2019,7 +2019,7 @@ def approve_manual_payment(payment):
 
     return payment
 @transaction.atomic
-def reject_manual_payment(payment):
+def reject_manual_payment(payment, rejection_reason=""):
     from payments.models import ManualPayment
     from rentals.models import Notification
     from rentals.notification_copy import payment_declined_notification_copy
@@ -2029,11 +2029,13 @@ def reject_manual_payment(payment):
     payment = ManualPayment.objects.select_for_update().get(pk=payment.pk)
     if payment.status != "REJECTED":
         payment.status = "REJECTED"
-        payment.save(update_fields=["status"])
+        payment.rejection_reason = (rejection_reason or "").strip()
+        payment.save(update_fields=["status", "rejection_reason"])
         method_display = "GCash" if payment.payment_method == "GCASH" else "cash"
         title, message = payment_declined_notification_copy(
             payment_method=method_display,
             amount=payment.amount,
+            rejection_reason=payment.rejection_reason,
         )
         try:
             Notification.create_tenant_notification(

@@ -39,6 +39,13 @@
         </div>
       </div>
     </div>
+
+    {% if payment.status == "REJECTED" and payment.rejection_reason %}
+    <div class="mx-6 mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 lg:mx-8" role="note">
+      <p class="text-xs font-black uppercase tracking-wide text-rose-800">Rejection reason sent to tenant</p>
+      <p class="mt-1 whitespace-pre-line text-sm text-rose-900">{{ payment.rejection_reason }}</p>
+    </div>
+    {% endif %}
     
     <div class="p-6 lg:p-8">
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
@@ -278,15 +285,12 @@
         {% endif %}
       {% endif %}
       
-      <form method="post" action="{% url 'admin_reject_payment' payment.id %}" class="inline-block" data-loading-form>
-        {% csrf_token %}
-        <button type="submit" data-loading-button data-loading-text="Rejecting..." class="px-5 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold text-sm transition-all hover:shadow-md flex items-center gap-2">
+      <a href="{% url 'admin_reject_payment' payment.id %}" class="inline-flex items-center gap-2 px-5 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold text-sm transition-all hover:shadow-md">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" />
           </svg>
-          <span class="button-label">Reject Payment</span>
-        </button>
-      </form>
+          Reject Payment
+      </a>
     {% endif %}
 
     {% if payment.status == "REJECTED" and payment.payment_type == "move_in" and payment.payment_method == "PAYMONGO" and not is_staff_portal %}

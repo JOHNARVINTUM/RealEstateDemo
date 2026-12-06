@@ -80,7 +80,7 @@ def payment_approved_notification_copy(*, payment_method, amount):
     )
 
 
-def payment_declined_notification_copy(*, payment_method, amount):
+def payment_declined_notification_copy(*, payment_method, amount, rejection_reason=""):
     method_label = (payment_method or "payment").strip()
     if method_label.lower() in {"gcash", "g cash"}:
         method_label = "GCash"
@@ -88,11 +88,12 @@ def payment_declined_notification_copy(*, payment_method, amount):
         method_label = "PayMongo"
     elif "cash" in method_label.lower():
         method_label = "cash"
-    return (
-        "Payment needs attention",
-        f"Your {method_label} payment of {_money(amount)} could not be approved.\n"
-        "Please contact the administration team or submit a new payment.",
-    )
+    lines = [f"Your {method_label} payment of {_money(amount)} could not be approved."]
+    if rejection_reason:
+        lines.append(f"Reason: {rejection_reason}")
+    else:
+        lines.append("Please contact the administration team or submit a new payment.")
+    return "Payment needs attention", "\n".join(lines)
 
 
 def online_payment_received_notification_copy(*, tenant_name, amount, method, reference):

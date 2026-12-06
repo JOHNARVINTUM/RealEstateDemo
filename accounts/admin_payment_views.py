@@ -295,18 +295,36 @@ def admin_repair_move_in_payment(request, payment_id: int):
 
 
 @admin_required
-@require_POST
 def admin_reject_payment(request, payment_id: int):
     p = get_object_or_404(ManualPayment.objects.select_related("user", "user__tenantprofile"), pk=payment_id)
+    if p.status != "PENDING":
+        messages.info(request, "Only pending payments can be rejected.")
+        return redirect("admin_payment_detail", payment_id=p.id)
+
     if request.method == "POST":
-        reject_manual_payment(p)
+        rejection_reason = (request.POST.get("rejection_reason") or "").strip()
+        if not rejection_reason:
+            return render(request, "admin_portal/payment_reject.html", {
+                "payment": p,
+                "rejection_reason": rejection_reason,
+                "error": "Enter a reason so the tenant understands what needs to be corrected.",
+                "back_url": reverse("admin_payment_detail", args=[p.id]),
+            })
+        if len(rejection_reason) > 1000:
+            return render(request, "admin_portal/payment_reject.html", {
+                "payment": p,
+                "rejection_reason": rejection_reason,
+                "error": "Keep the reason to 1,000 characters or fewer.",
+                "back_url": reverse("admin_payment_detail", args=[p.id]),
+            })
+        reject_manual_payment(p, rejection_reason=rejection_reason)
         messages.success(request, f"Payment {p.reference_code} rejected.")
         return redirect("admin_payments")
-    return render(request, "admin_portal/confirm.html", {
-        "title": "Reject Payment",
-        "message": f"Reject payment {p.reference_code} by {p.user.email}?",
-        "post_url": reverse("admin_reject_payment", args=[p.id]),
-        "back_url": reverse("admin_payments"),
+    return render(request, "admin_portal/payment_reject.html", {
+        "payment": p,
+        "rejection_reason": "",
+        "error": "",
+        "back_url": reverse("admin_payment_detail", args=[p.id]),
     })
 
 

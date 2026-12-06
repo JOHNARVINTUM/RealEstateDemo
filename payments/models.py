@@ -10,6 +10,11 @@ def get_payment_proof_storage():
     return get_user_files_storage()
 
 
+def get_payment_account_qr_storage():
+    from rentals.storage import get_payment_account_qr_storage
+    return get_payment_account_qr_storage()
+
+
 def validate_payment_proof_upload(uploaded_file):
     if not uploaded_file:
         return uploaded_file
@@ -131,6 +136,7 @@ class ManualPayment(models.Model):
     metadata = models.JSONField(default=dict, blank=True, help_text="Store PayMongo metadata including lease_id, payment_type, etc.")
 
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="PENDING")
+    rejection_reason = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     approved_at = models.DateTimeField(null=True, blank=True)
 
@@ -175,7 +181,12 @@ class PaymentAccount(models.Model):
     account_name = models.CharField(max_length=150)
     account_number = models.CharField(max_length=100)
     bank_name = models.CharField(max_length=150, blank=True, default='')
-    qr_code = models.ImageField(upload_to='payment_accounts/', blank=True, null=True)
+    qr_code = models.ImageField(
+        upload_to='payment_accounts/',
+        storage=get_payment_account_qr_storage(),
+        blank=True,
+        null=True,
+    )
     instructions = models.TextField(blank=True, default='')
     is_enabled = models.BooleanField(default=True)
     display_order = models.PositiveSmallIntegerField(default=0)

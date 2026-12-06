@@ -238,3 +238,8 @@ def upload_to_supabase(file_obj, bucket='unit-images', folder='units'):
 def get_user_files_storage():
     """Storage backend for private tenant-uploaded files."""
     return SupabaseStorage(bucket=os.environ.get('SUPABASE_USER_FILES_BUCKET', 'user-files'))
+
+
+def get_payment_account_qr_storage():
+    """Storage backend for public payment QR images shown to tenants."""
+    return SupabaseStorage(bucket='payment-qr-codes')

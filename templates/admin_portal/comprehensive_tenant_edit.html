@@ -166,7 +166,7 @@
                 <div class="min-w-0">
                   <label for="contract_file" class="block text-sm font-bold text-slate-600 mb-2 uppercase tracking-wider">Upload New File</label>
                   <p id="contract_file_help" class="text-xs text-slate-500 mb-2">Accepted formats: PDF, DOC, DOCX, PNG, JPG, JPEG. Maximum size: 10 MB.</p>
-                  <input type="file" id="contract_file" name="contract_file" data-tenant-document-upload data-feedback-id="contract_file_error" aria-describedby="contract_file_help contract_file_error" {% if form.contract_file.errors %}aria-invalid="true"{% endif %} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg"
+                  <input type="file" id="contract_file" name="contract_file" data-tenant-document-upload data-compress-images data-feedback-id="contract_file_error" aria-describedby="contract_file_help contract_file_error" {% if form.contract_file.errors %}aria-invalid="true"{% endif %} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg"
                          class="w-full text-base text-slate-700 file:mr-3 file:py-2 file:px-4 file:rounded-md file:border file:border-slate-300 file:text-sm file:font-bold file:bg-slate-50 file:text-slate-800 hover:file:bg-slate-100 transition-colors cursor-pointer">
                   <p id="contract_file_error" class="mt-2 text-sm font-semibold text-rose-700" role="alert" aria-live="polite" {% if not form.contract_file.errors %}hidden{% endif %}>{% if form.contract_file.errors %}{{ form.contract_file.errors.0 }}{% endif %}</p>
 
@@ -206,7 +206,7 @@
                 <div class="min-w-0">
                   <label for="valid_id_file" class="block text-sm font-bold text-slate-600 mb-2 uppercase tracking-wider">Upload New File</label>
                   <p id="valid_id_file_help" class="text-xs text-slate-500 mb-2">Accepted formats: PDF, DOC, DOCX, PNG, JPG, JPEG. Maximum size: 10 MB.</p>
-                  <input type="file" id="valid_id_file" name="valid_id_file" data-tenant-document-upload data-feedback-id="valid_id_file_error" aria-describedby="valid_id_file_help valid_id_file_error" {% if form.valid_id_file.errors %}aria-invalid="true"{% endif %} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg"
+                  <input type="file" id="valid_id_file" name="valid_id_file" data-tenant-document-upload data-compress-images data-feedback-id="valid_id_file_error" aria-describedby="valid_id_file_help valid_id_file_error" {% if form.valid_id_file.errors %}aria-invalid="true"{% endif %} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/png,image/jpeg"
                          class="w-full text-base text-slate-700 file:mr-3 file:py-2 file:px-4 file:rounded-md file:border file:border-slate-300 file:text-sm file:font-bold file:bg-slate-50 file:text-slate-800 hover:file:bg-slate-100 transition-colors cursor-pointer">
                   <p id="valid_id_file_error" class="mt-2 text-sm font-semibold text-rose-700" role="alert" aria-live="polite" {% if not form.valid_id_file.errors %}hidden{% endif %}>{% if form.valid_id_file.errors %}{{ form.valid_id_file.errors.0 }}{% endif %}</p>
 

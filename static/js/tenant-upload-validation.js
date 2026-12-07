@@ -25,6 +25,7 @@
     if (!feedback) return;
 
     input.addEventListener("change", function () {
+      if (input.dataset.imageCompressionPending === "true") return;
       var file = input.files && input.files[0];
       if (!file) {
         clearFeedback(input, feedback);

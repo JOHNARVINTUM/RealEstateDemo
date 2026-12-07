@@ -15,6 +15,15 @@ ENVIRONMENT = "local"
 IS_PRODUCTION = False
 DEBUG = True
 UPLOAD_STORAGE_BACKEND = "filesystem"
+LOCAL_PAYMENT_QR_STORAGE_BACKEND = os.environ.get(
+    "LOCAL_PAYMENT_QR_STORAGE_BACKEND",
+    "filesystem",
+).strip().lower()
+
+if LOCAL_PAYMENT_QR_STORAGE_BACKEND not in {"filesystem", "supabase_test"}:
+    raise ImproperlyConfigured(
+        "LOCAL_PAYMENT_QR_STORAGE_BACKEND must be 'filesystem' or 'supabase_test'."
+    )
 
 _required = (
     "LOCAL_DB_NAME",

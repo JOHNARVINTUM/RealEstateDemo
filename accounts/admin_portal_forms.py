@@ -1235,6 +1235,7 @@ class PaymentAccountForm(forms.ModelForm):
         widgets = {
             "instructions": forms.Textarea(attrs={"rows": 4}),
             "display_order": forms.NumberInput(attrs={"min": 0}),
+            "qr_code": forms.ClearableFileInput(attrs={"data-compress-images": "true", "accept": "image/png,image/jpeg"}),
         }
 
     def __init__(self, *args, **kwargs):

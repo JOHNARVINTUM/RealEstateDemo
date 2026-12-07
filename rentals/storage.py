@@ -23,13 +23,31 @@ class SupabaseStorage(Storage):
     
     def __init__(self, bucket=None, **kwargs):
         self.bucket_name = bucket or os.environ.get('SUPABASE_BUCKET', 'unit-images')
-        self.supabase_url = os.environ.get('SUPABASE_URL', '')
-        self.supabase_key = os.environ.get('SUPABASE_KEY', '')
+        self._uses_local_test_qr_storage = (
+            self.bucket_name == 'payment-qr-codes'
+            and not getattr(settings, 'IS_PRODUCTION', False)
+            and getattr(settings, 'LOCAL_PAYMENT_QR_STORAGE_BACKEND', 'filesystem') == 'supabase_test'
+        )
+        if self._uses_local_test_qr_storage:
+            self.supabase_url = os.environ.get('SUPABASE_TEST_STORAGE_URL', '')
+            self.supabase_key = os.environ.get('SUPABASE_TEST_STORAGE_KEY', '')
+        else:
+            self.supabase_url = os.environ.get('SUPABASE_URL', '')
+            self.supabase_key = os.environ.get('SUPABASE_KEY', '')
         self._client = None
         super().__init__(**kwargs)
 
     def _local_storage(self):
         """Return filesystem storage only when explicitly selected by settings."""
+        if self.bucket_name == 'payment-qr-codes' and not getattr(settings, 'IS_PRODUCTION', False):
+            qr_backend = getattr(settings, 'LOCAL_PAYMENT_QR_STORAGE_BACKEND', 'filesystem')
+            if qr_backend == 'supabase_test':
+                return None
+            if qr_backend != 'filesystem':
+                raise ImproperlyConfigured(
+                    "LOCAL_PAYMENT_QR_STORAGE_BACKEND must be 'filesystem' or 'supabase_test'."
+                )
+
         backend = getattr(settings, "UPLOAD_STORAGE_BACKEND", "supabase")
         if getattr(settings, "IS_PRODUCTION", False) and backend != "supabase":
             raise ImproperlyConfigured("Production uploads must use Supabase storage.")
@@ -47,6 +65,11 @@ class SupabaseStorage(Storage):
         if self._client is None:
             from supabase import create_client, Client
             if not self.supabase_url or not self.supabase_key:
+                if self._uses_local_test_qr_storage:
+                    raise ValueError(
+                        "SUPABASE_TEST_STORAGE_URL and SUPABASE_TEST_STORAGE_KEY must be set "
+                        "to use the test QR storage bucket"
+                    )
                 raise ValueError("SUPABASE_URL and SUPABASE_KEY must be set in environment")
             self._client = create_client(self.supabase_url, self.supabase_key)
         return self._client
